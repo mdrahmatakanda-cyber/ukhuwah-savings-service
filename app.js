@@ -834,41 +834,60 @@ function viewBin(){
 function viewSettings(){
  if(!isAdmin()){$('#app').innerHTML=shell('home',pageHead('সেটিংস')+'<div class="card">'+emptyState('সেটিংস শুধু অ্যাডমিনের জন্য')+'</div>');return}
  const s=set();
+ const sec=(ic,cls,title,body,extra='')=>`<section class="card set-card ${extra}">
+  <div class="set-head"><span class="set-ic ${cls}">${icon(ic,20)}</span><h3>${title}</h3></div>${body}</section>`;
+ const accDot={bkash:'#e2136e',nagad:'#f6921e',bank:'#2b5cb8'};
  $('#app').innerHTML=shell('home',`
  ${pageHead('সেটিংস')}
- <div class="card"><div class="nm">প্রতিষ্ঠান</div>
- ${field('নাম',inp('st-org',s.orgName))}
- ${field('আরবি নাম',inp('st-arabic',s.arabicName))}
- ${field('উদ্দেশ্য',`<textarea id="st-purpose" rows="4">${esc(s.purpose)}</textarea>`)}
- ${field('শেয়ারপ্রতি মাসিক জমা (টাকা)',inp('st-pershare',s.perShare,'inputmode="numeric" type="number" min="1"'))}
- <div style="display:flex;gap:10px"><div style="flex:1">${field('জমা শুরুর তারিখ',inp('st-wstart',s.windowStart,'inputmode="numeric" type="number" min="1" max="28"'))}</div>
- <div style="flex:1">${field('জমা শেষের তারিখ',inp('st-wend',s.windowEnd,'inputmode="numeric" type="number" min="1" max="28"'))}</div></div>
- ${field('লাভ থেকে জনসেবা (%)',inp('st-publicpct',s.publicPct,'inputmode="numeric" type="number" min="0" max="100"'))}
- <div class="switch"><span>বিলম্ব ফি</span><button class="tgl ${s.lateFeeOn?'on':''}" onclick="toggleSetting('lateFeeOn')"></button></div>
- ${s.lateFeeOn?field('মাসপ্রতি বিলম্ব ফি (টাকা)',inp('st-latefee',s.lateFee,'inputmode="numeric" type="number" min="0"')):''}
- <div class="switch"><span>করযে হাসানা</span><button class="tgl ${s.qardOn?'on':''}" onclick="toggleSetting('qardOn')"></button></div>
- <div class="switch"><span>ডিভাইসে পিন লক</span><button class="tgl ${s.pinOn?'on':''}" onclick="toggleSetting('pinOn')"></button></div>
- </div>
- <div class="card"><div class="nm">ক্যাশিয়ার (ঐচ্ছিক)</div>
- ${field('নাম',inp('st-cashier',s.cashierName))}
- ${field('মোবাইল',inp('st-cashiernum',s.cashierNumber,'inputmode="tel"'))}</div>
- <div class="card"><div class="nm">জমার হিসাব (ঐচ্ছিক)</div>
- ${['bkash','nagad','bank'].map(k=>`<div style="font-weight:700;font-size:14px;margin-top:12px">${METHODS[k]}</div>
- ${field('হিসাবের নাম',inp('st-acc-'+k+'-name',s.accounts[k].name))}
- ${field('নম্বর',inp('st-acc-'+k+'-number',s.accounts[k].number))}`).join('')}</div>
- <div class="btnrow"><button class="btn" onclick="saveSettings()">সেটিংস সেভ করুন</button></div>
- <div class="card"><div class="nm">ব্যবহারকারী</div><div id="users-box"><div class="sm" style="padding:8px 0">লোড হচ্ছে…</div></div>
- <div class="btnrow"><button class="btn soft" onclick="createUserForm()">${icon('plus',16)} নতুন ব্যবহারকারী</button></div></div>
- <div class="card"><div class="nm">পিন</div>
- <div class="btnrow"><button class="btn soft" onclick="changePinForm()">${s.pin?'পিন বদলান':'পিন সেট করুন'}</button>
- <button class="btn soft" onclick="logout()">লগআউট</button></div></div>
- <div class="card"><div class="nm">তথ্য</div>
- <div class="btnrow"><button class="btn soft" onclick="exportBackup()">ব্যাকআপ ডাউনলোড</button>
- <label class="btn soft" style="margin:0;cursor:pointer">ব্যাকআপ ফিরিয়ে আনুন<input type="file" accept=".json,application/json" style="display:none" onchange="importBackup(this)"></label></div>
- <div class="btnrow">${S.demo?`<button class="btn danger" onclick="clearDemo()">ডেমো তথ্য মুছুন</button>`
- :`<button class="btn soft" onclick="loadDemo()">ডেমো তথ্য লোড করুন</button>`}
- <a class="btn soft" href="#/bin">রিসাইকেল বিন (${bn(S.bin.length)})</a></div>
- <div class="btnrow"><button class="btn danger" onclick="clearAllData()">সব তথ্য মুছুন</button></div></div>`);
+ <div class="set-wrap">
+ <div class="set-hero"><div class="set-hero-row"><img src="icon-192.png" alt="">
+  <div class="set-hero-t"><div class="nm">${esc(s.orgName)}</div>
+  <div class="ar">${esc(s.arabicName)}</div></div>
+  <span class="set-role">${icon('user',14)} অ্যাডমিন</span></div>
+  <button class="set-logout" onclick="confirmLogout()">${icon('back',17)} সাধারণ লগ আউট</button>
+  <div class="set-logout-note">হিসাব ও সব তথ্য ঠিক থাকবে, পরে আবার লগইন করা যাবে।</div></div>
+ ${sec('book','c-green','প্রতিষ্ঠান',`
+  ${field('নাম',inp('st-org',s.orgName))}
+  ${field('আরবি নাম',inp('st-arabic',s.arabicName))}
+  ${field('উদ্দেশ্য',`<textarea id="st-purpose" rows="5">${esc(s.purpose)}</textarea>`)}`)}
+ ${sec('wallet','c-peach','জমার নিয়ম',`
+  ${field('শেয়ারপ্রতি মাসিক জমা (টাকা)',inp('st-pershare',s.perShare,'inputmode="numeric" type="number" min="1"'))}
+  <div class="set-2col"><div>${field('জমা শুরুর তারিখ',inp('st-wstart',s.windowStart,'inputmode="numeric" type="number" min="1" max="28"'))}</div>
+  <div>${field('জমা শেষের তারিখ',inp('st-wend',s.windowEnd,'inputmode="numeric" type="number" min="1" max="28"'))}</div></div>
+  ${field('লাভ থেকে জনসেবা (%)',inp('st-publicpct',s.publicPct,'inputmode="numeric" type="number" min="0" max="100"'))}
+  <div class="switch"><span>বিলম্ব ফি</span><button class="tgl ${s.lateFeeOn?'on':''}" onclick="toggleSetting('lateFeeOn')"></button></div>
+  ${s.lateFeeOn?field('মাসপ্রতি বিলম্ব ফি (টাকা)',inp('st-latefee',s.lateFee,'inputmode="numeric" type="number" min="0"')):''}`)}
+ ${sec('phone','c-rose','ক্যাশিয়ার ও হিসাব',`
+  <div class="set-sub">ক্যাশিয়ার <span class="opt">ঐচ্ছিক</span></div>
+  ${field('নাম',inp('st-cashier',s.cashierName))}
+  ${field('মোবাইল',inp('st-cashiernum',s.cashierNumber,'inputmode="tel"'))}
+  ${['bkash','nagad','bank'].map(k=>`<div class="set-sub"><i class="acc-dot" style="background:${accDot[k]}"></i>${METHODS[k]} <span class="opt">ঐচ্ছিক</span></div>
+  ${field('হিসাবের নাম',inp('st-acc-'+k+'-name',s.accounts[k].name))}
+  ${field('নম্বর',inp('st-acc-'+k+'-number',s.accounts[k].number))}`).join('')}`)}
+ <div class="set-save"><button class="btn" onclick="saveSettings()">${icon('edit',17)} সেটিংস সেভ করুন</button></div>
+ ${sec('users','c-blue','ব্যবহারকারী',`
+  <div id="users-box"><div class="sm" style="padding:8px 0">লোড হচ্ছে…</div></div>
+  <div class="btnrow"><button class="btn soft" onclick="createUserForm()">${icon('plus',16)} নতুন ব্যবহারকারী</button></div>`)}
+ ${sec('gear','c-amber','অন্যান্য',`
+  <div class="switch"><span>করযে হাসানা</span><button class="tgl ${s.qardOn?'on':''}" onclick="toggleSetting('qardOn')"></button></div>
+  <div class="switch"><span>ডিভাইসে পিন লক</span><button class="tgl ${s.pinOn?'on':''}" onclick="toggleSetting('pinOn')"></button></div>
+  <div class="btnrow"><button class="btn soft" onclick="changePinForm()">${icon('lock',16)} ${s.pin?'পিন বদলান':'পিন সেট করুন'}</button></div>`)}
+ ${sec('download','c-green','তথ্য',`
+  <div class="btnrow" style="margin-top:2px"><button class="btn soft" onclick="exportBackup()">${icon('download',16)} ব্যাকআপ ডাউনলোড</button>
+  <label class="btn soft" style="margin:0;cursor:pointer">${icon('share',16)} ব্যাকআপ ফিরিয়ে আনুন<input type="file" accept=".json,application/json" style="display:none" onchange="importBackup(this)"></label></div>
+  <div class="btnrow">${S.demo?`<button class="btn danger" onclick="clearDemo()">ডেমো তথ্য মুছুন</button>`
+  :`<button class="btn soft" onclick="loadDemo()">ডেমো তথ্য লোড করুন</button>`}
+  <a class="btn soft" href="#/bin">${icon('trash',16)} রিসাইকেল বিন (${bn(S.bin.length)})</a></div>`)}
+ <section class="card set-card danger-card">
+  <div class="set-head"><span class="set-ic c-rose">${icon('trash',20)}</span><h3>বিপদজনক</h3></div>
+  <div class="danger-opt"><div class="danger-t"><b>শুধু তথ্য মুছুন</b>
+   <span>সদস্য, জমা, হিসাব মুছে যাবে। মালিকের লগইন হিসাব থাকবে।</span></div>
+   <button class="btn danger" onclick="clearAllData()">শুধু তথ্য মুছুন</button></div>
+  <div class="danger-opt"><div class="danger-t"><b>সব তথ্য ও মালিকের হিসাব মুছে লগ আউট</b>
+   <span>সব তথ্যের সঙ্গে মালিকের লগইন হিসাবও মুছে যাবে। তারপর অন্য ইমেইল দিয়ে নতুন করে হিসাব তৈরি করা যাবে।</span></div>
+   <button class="btn danger-solid" onclick="wipeAllForm()">সবকিছু ডিলিট করে বের হয়ে যান</button></div>
+ </section>
+ </div>`);
  loadUsers()}
 function toggleSetting(k){saveSettings(true);S.settings[k]=!S.settings[k];save();render()}
 function saveSettings(quiet){
@@ -911,6 +930,42 @@ function clearAllData(){
  <button class="btn danger" onclick="doClearAll()">সব মুছুন</button></div>`)}
 function doClearAll(){if(val('clear-confirm')!=='মুছুন'){toast('ঠিকমতো লিখুন');return}
  const pin=set().pin;S=defaultState();S.settings.pin=pin;save(true);closeSheet();toast('সব তথ্য মোছা হয়েছে');location.hash='#/home';render()}
+function confirmLogout(){
+ openSheet(`<h3>সাধারণ লগ আউট করবেন?</h3>
+ <p style="color:#55655a;font-size:14.5px;line-height:1.75">হিসাব ও সব তথ্য ঠিক থাকবে। পরে একই ইমেইল-পাসওয়ার্ড দিয়ে আবার লগইন করা যাবে।</p>
+ <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
+ <button class="btn" onclick="closeSheet();logout()">লগ আউট</button></div>`)}
+/* সব তথ্য + মালিকের হিসাব মুছে লগ আউট (শুধু অ্যাডমিন) */
+function wipeAllForm(){
+ if(!isAdmin()){toast('শুধু অ্যাডমিন পারবেন');return}
+ openSheet(`<h3>সব তথ্য ও মালিকের হিসাব মুছবেন?</h3>
+ <p style="color:#55655a;font-size:14.5px;line-height:1.75">সদস্য, জমা, হিসাব, সেটিংস—<b>সব তথ্য</b> এবং <b>মালিকের লগইন হিসাবসহ সবার হিসাব</b> সম্পূর্ণ মুছে যাবে। আর ফিরিয়ে আনা যাবে না।</p>
+ <p style="color:#55655a;font-size:14.5px;line-height:1.75;margin-top:8px">মোছার পর লগ আউট হয়ে যাবেন। তখন <b>অন্য ইমেইল দিয়ে নতুন করে হিসাব</b> তৈরি করা যাবে, আর প্রথম হিসাবটাই হবে অ্যাডমিন।</p>
+ <p style="color:#b03a4b;font-size:14px;line-height:1.7;margin-top:8px">দরকার হলে আগে ব্যাকআপ ডাউনলোড করে রাখুন। নিশ্চিত হতে নিচে <b>মুছুন</b> লিখুন।</p>
+ ${field('নিশ্চিত করতে লিখুন',inp('wipe-confirm'))}
+ <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
+ <button class="btn danger-solid" onclick="wipeAllStep2()">সব মুছে লগ আউট</button></div>`)}
+function wipeAllStep2(){
+ if(val('wipe-confirm')!=='মুছুন'){toast('ঠিকমতো লিখুন');return}
+ confirmBox('শেষ নিশ্চিতকরণ','সত্যিই সব তথ্য ও মালিকের হিসাব মুছে লগ আউট করবেন? এটি আর ফিরিয়ে আনা যাবে না।','হ্যাঁ, সব মুছুন',doWipeAll)}
+async function doWipeAll(){
+ if(!ONLINE||!session){toast('সার্ভার সংযোগ নেই, মোছা যায়নি');return}
+ wiping=true;clearTimeout(syncTimer);pendingSync=false;
+ openSheet(`<h3>মোছা হচ্ছে…</h3><p style="color:#55655a;font-size:14.5px;line-height:1.7">অপেক্ষা করুন, পেজ বন্ধ করবেন না।</p>`);
+ try{
+  const r=await api('/rest/v1/rpc/wipe_all_data',{method:'POST',body:'{}'});
+  if(!r.ok){const d=await r.json().catch(()=>({}));
+   throw new Error(d.message||d.hint||'সার্ভার থেকে মোছা যায়নি')}
+ }catch(e){wiping=false;closeSheet();toast('মোছা যায়নি: '+e.message);return}
+ /* সার্ভারে মোছা শেষ — এখন এই ডিভাইসের সব তথ্য মুছে লগ আউট */
+ clearTimeout(syncTimer);pendingSync=false;lastSnapshot=null;fundSummary=null;
+ S=defaultState();session=null;profile=null;
+ localStorage.removeItem(KEY);localStorage.removeItem('ukhuwah-session');
+ sessionStorage.removeItem('unlocked');
+ if(window.caches)caches.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{});
+ wiping=false;closeSheet();location.hash='#/home';render();
+ toast('সব তথ্য ও মালিকের হিসাব মোছা হয়েছে')}
+
 /* ---------- demo data ---------- */
 function loadDemo(){
  if(S.members.length){toast('আগে থেকে তথ্য আছে, ডেমো লোড হয়নি');return}
@@ -937,7 +992,7 @@ function clearDemo(){confirmBox('ডেমো তথ্য মুছবেন?',
 /* ---------- online: Supabase auth + sync ---------- */
 const CFG=window.UKHUWAH_CONFIG||{};
 const ONLINE=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey);
-let session=null,profile=null,fundSummary=null,syncTimer=null,syncing=false,pendingSync=false,lastSnapshot=null;
+let session=null,profile=null,fundSummary=null,syncTimer=null,syncing=false,pendingSync=false,lastSnapshot=null,wiping=false;
 try{session=JSON.parse(localStorage.getItem('ukhuwah-session'))}catch(e){}
 const isAdmin=()=>!ONLINE||profile?.role==='admin';
 const isMemberRole=()=>ONLINE&&profile?.role==='member';
@@ -1003,13 +1058,14 @@ async function loadRemote(){
    if(rf.ok)fundSummary=await rf.json()}
   setSyncStatus(navigator.onLine?'online':'offline');return true;
  }catch(e){setSyncStatus('offline');return false}}
-function scheduleSync(){if(!ONLINE||!session||isMemberRole())return;pendingSync=true;setSyncStatus('syncing');
+function scheduleSync(){if(wiping||!ONLINE||!session||isMemberRole())return;pendingSync=true;setSyncStatus('syncing');
  clearTimeout(syncTimer);syncTimer=setTimeout(pushSync,600)}
 async function pushSync(){
- if(syncing||!pendingSync)return;syncing=true;pendingSync=false;
+ if(wiping||syncing||!pendingSync)return;syncing=true;pendingSync=false;
  try{
   const snap=snapshot(),prev=lastSnapshot||{};
   for(const [k,table] of Object.entries(COLS)){
+   if(wiping){syncing=false;return}
    const changed=S[k].filter(r=>!prev[k]||prev[k][r.id]!==JSON.stringify(r));
    if(changed.length){
     const rows=changed.map(r=>({id:r.id,member_id:r.memberId||null,data:r,
@@ -1021,6 +1077,7 @@ async function pushSync(){
    if(removed.length){
     const res=await api('/rest/v1/'+table+'?id=in.('+removed.map(encodeURIComponent).join(',')+')',{method:'DELETE'});
     if(!res.ok)throw new Error(table)}}
+  if(wiping){syncing=false;return}
   if(prev.heads!==snap.heads){
    const rows=Object.entries(S.heads).map(([type,heads])=>({id:type,data:{type,heads}}));
    const res=await api('/rest/v1/heads?on_conflict=id',{method:'POST',
