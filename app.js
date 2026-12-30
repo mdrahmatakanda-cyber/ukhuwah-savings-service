@@ -1141,8 +1141,29 @@ window.addEventListener('online',()=>{setSyncStatus('online');if(pendingSync)sch
 window.addEventListener('offline',()=>setSyncStatus('offline'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ONLINE&&session&&!$('#modal-root').innerHTML)loadRemote().then(ok=>{if(ok)render()})});
 /* ---------- login ---------- */
+let recoveryTokens=null;
 function viewLogin(mode='login'){
  const af=(label,ic,inner)=>`<div class="auth-field"><label>${label}</label><div class="auth-in">${icon(ic,19)}${inner}</div></div>`;
+ if(mode==='forgot'||mode==='reset'){
+  $('#app').innerHTML=`<div class="auth">
+  <div class="auth-head">
+   <div class="auth-logo"><img src="icon-512.png" alt=""></div>
+   <h1>${esc(set().orgName)}</h1>
+   <div class="auth-ar">${esc(set().arabicName)}</div>
+   <div class="auth-tag"><span>সঞ্চয়</span><i></i><span>বিনিয়োগ</span><i></i><span>জনসেবা</span></div>
+  </div>
+  <form class="auth-card" onsubmit="event.preventDefault();${mode==='forgot'?'doForgot()':'doReset()'}">
+   <h2>${mode==='forgot'?'পাসওয়ার্ড ভুলে গেছেন?':'নতুন পাসওয়ার্ড বসান'}</h2>
+   ${mode==='forgot'
+     ?`<p class="auth-note">হিসাব খোলার সময় যে ইমেইল দিয়েছিলেন, সেটা লিখুন। ওই ইমেইলে নতুন পাসওয়ার্ড বসানোর লিংক যাবে।</p>`
+       +af('ইমেইল','mail',inp('au-email','','type="email" autocomplete="email" placeholder="name@example.com"'))
+     :af('নতুন পাসওয়ার্ড','lock',inp('au-pass','','type="password" autocomplete="new-password" placeholder="••••••••"'))
+       +af('আবার নতুন পাসওয়ার্ড','lock',inp('au-pass2','','type="password" autocomplete="new-password" placeholder="••••••••"'))}
+   <div id="au-err" class="auth-err"></div>
+   <button type="submit" id="au-btn" class="auth-main">${mode==='forgot'?'লিংক পাঠান':'পাসওয়ার্ড বসান'}</button>
+   <button type="button" class="auth-alt" onclick="recoveryTokens=null;viewLogin('login')">লগইনে ফিরে যান</button>
+  </form>
+  </div>`;return}
  $('#app').innerHTML=`<div class="auth">
  <div class="auth-head">
   <div class="auth-logo"><img src="icon-512.png" alt=""></div>
@@ -1155,6 +1176,7 @@ function viewLogin(mode='login'){
   ${mode==='signup'?af('নাম','user',inp('au-name','','autocomplete="name" placeholder="আপনার নাম"')):''}
   ${af('ইমেইল','mail',inp('au-email','','type="email" autocomplete="email" placeholder="name@example.com"'))}
   ${af('পাসওয়ার্ড','lock',inp('au-pass','','type="password" autocomplete="'+(mode==='signup'?'new-password':'current-password')+'" placeholder="••••••••"'))}
+  ${mode==='login'?'<button type="button" class="auth-forgot" onclick="viewLogin(\'forgot\')">পাসওয়ার্ড ভুলে গেছেন?</button>':''}
   <div id="au-err" class="auth-err"></div>
   <button type="submit" id="au-btn" class="auth-main">${mode==='signup'?'হিসাব খুলুন':'লগইন'}</button>
   <div class="auth-or"><span>অথবা</span></div>
@@ -1178,6 +1200,37 @@ async function doAuth(mode){
   await loadProfile();await loadRemote();sessionStorage.setItem('unlocked','1');
   toast('লগইন হয়েছে');location.hash='#/home';render();
  }catch(e){done();$('#au-err').textContent='লগইন হয়নি: '+e.message}}
+async function doForgot(){
+ const email=val('au-email'),err=$('#au-err');
+ if(!email||!email.includes('@')){err.style.color='';err.style.background='';err.textContent='ঠিক ইমেইল লিখুন';return}
+ const btn=$('#au-btn');if(btn){btn.disabled=true;btn.textContent='অপেক্ষা করুন…'}
+ try{
+  const redirect=location.origin+location.pathname;
+  await authRequest('/auth/v1/recover?redirect_to='+encodeURIComponent(redirect),{email});
+  err.style.color='var(--green)';err.style.background='#dff2e9';
+  err.textContent='ইমেইল পাঠানো হয়েছে। ইনবক্স দেখুন, না পেলে স্প্যাম ফোল্ডারও দেখুন। লিংকে চাপ দিয়ে নতুন পাসওয়ার্ড বসান।';
+  if(btn)btn.textContent='আবার পাঠান';
+ }catch(e){err.style.color='';err.style.background='';
+  err.textContent='ইমেইল পাঠানো যায়নি। ইমেইল ঠিক আছে কিনা দেখে আবার চেষ্টা করুন।'}
+ if(btn)btn.disabled=false}
+async function doReset(){
+ const p1=val('au-pass'),p2=val('au-pass2'),err=$('#au-err');
+ if(p1.length<6){err.textContent='কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন';return}
+ if(p1!==p2){err.textContent='দুই জায়গায় পাসওয়ার্ড এক হয়নি';return}
+ if(!recoveryTokens){err.textContent='লিংকটির মেয়াদ শেষ। আবার নতুন লিংক নিন।';return}
+ const btn=$('#au-btn');if(btn){btn.disabled=true;btn.textContent='অপেক্ষা করুন…'}
+ try{
+  const r=await fetch(CFG.supabaseUrl+'/auth/v1/user',{method:'PUT',
+   headers:{apikey:CFG.supabaseAnonKey,Authorization:'Bearer '+recoveryTokens.access_token,'Content-Type':'application/json'},
+   body:JSON.stringify({password:p1})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.msg||d.message||'');
+  setSession({access_token:recoveryTokens.access_token,refresh_token:recoveryTokens.refresh_token,user:d});
+  recoveryTokens=null;
+  await loadProfile();await loadRemote();sessionStorage.setItem('unlocked','1');
+  toast('নতুন পাসওয়ার্ড বসেছে');location.hash='#/home';render();
+ }catch(e){if(btn){btn.disabled=false;btn.textContent='পাসওয়ার্ড বসান'}
+  err.textContent='পাসওয়ার্ড বসানো যায়নি। লিংকটির মেয়াদ শেষ হয়ে থাকতে পারে — আবার নতুন লিংক নিন।'}}
 /* ---------- user management (admin) ---------- */
 async function loadUsers(){
  const box=document.getElementById('users-box');if(!box)return;
@@ -1266,6 +1319,7 @@ function viewMemberHome(){
  $('#app').innerHTML=`<div class="wrap" style="padding-bottom:40px">${inner}</div>`}
 /* ---------- router ---------- */
 function render(){
+ if(recoveryTokens){viewLogin('reset');return}
  closeSheet();window.scrollTo(0,0);
  const hash=location.hash.replace(/^#\//,'')||'home';
  const[route,param]=hash.split('/');
@@ -1311,6 +1365,13 @@ function animateDashboard(){
   el.textContent=money(target*e);if(k<1)requestAnimationFrame(step)};
  el.textContent=money(0);requestAnimationFrame(step)}
 (async function init(){
+ const hp=new URLSearchParams(location.hash.replace(/^#/,''));
+ if(hp.get('type')==='recovery'&&hp.get('access_token')){
+  recoveryTokens={access_token:hp.get('access_token'),refresh_token:hp.get('refresh_token')};
+  history.replaceState(null,'',location.pathname+location.search+'#/home');
+  viewLogin('reset');
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  return}
  if(ONLINE&&session){
   $('#app').innerHTML='<div class="wrap"><div class="skel" style="height:64px;margin-bottom:12px"></div><div class="skel" style="height:190px;margin-bottom:12px"></div><div class="skel" style="height:130px"></div></div>';
   await loadProfile().catch(()=>{});await loadRemote()}

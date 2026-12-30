@@ -725,3 +725,7 @@ input:focus,select:focus,textarea:focus{background:#fff;box-shadow:0 0 0 4px rgb
  .card,.receipt,.stat{box-shadow:none!important;border:1px solid #ddd}
  .sect h3::before{display:none}
 }
+/* forgot password */
+.auth-forgot{display:block;margin:10px 2px 0 auto;font-size:13.5px;font-weight:700;color:#9a7422;animation:fadeUp .45s .48s ease both}
+.auth-forgot:active{opacity:.7}
+.auth-note{font-size:13.5px;line-height:1.7;color:#5f6f63;text-align:center;margin-top:8px}
