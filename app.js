@@ -1148,11 +1148,6 @@ function viewLogin(mode='login'){
   <button type="button" class="auth-alt" onclick="viewLogin('${mode==='signup'?'login':'signup'}')">${mode==='signup'?'আগে থেকে হিসাব আছে? লগইন':'নতুন হিসাব খুলুন'}</button>
   <a class="auth-purpose" href="#/purpose-public">${icon('book',17)}আমাদের উদ্দেশ্য</a>
  </form>
- <div class="auth-chips">
-  <div class="auth-chip c1">${icon('wallet',20)}<span>সঞ্চয়</span></div>
-  <div class="auth-chip c2">${icon('trend',20)}<span>বিনিয়োগ</span></div>
-  <div class="auth-chip c3">${icon('heart',20)}<span>জনসেবা</span></div>
- </div>
  </div>`}
 async function doAuth(mode){
  const email=val('au-email'),password=val('au-pass');
