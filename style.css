@@ -1,9 +1,12 @@
+@font-face{font-family:'SolaimanLipi';font-style:normal;font-weight:400;font-display:swap;src:url('solaiman-lipi.woff2') format('woff2')}
+@font-face{font-family:'SolaimanLipi';font-style:normal;font-weight:600 700;font-display:swap;src:url('solaiman-lipi-bold.woff2') format('woff2')}
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--green:#0a6e4c;--deep:#063f33;--gold:#d9a83e;--ink:#20302c;--muted:#7d8a80;--card:#fff;--line:#eef0e9;--red:#c0392b;--rose:#ffd9de;--peach:#ffe3c2}
 html{-webkit-text-size-adjust:100%}
-body{font-family:'Noto Sans Bengali','Hind Siliguri',system-ui,sans-serif;background:linear-gradient(180deg,#fbf8f1,#f4f6f2 55%,#eef4f0);color:var(--ink);min-height:100vh}
+body{font-family:'SolaimanLipi','Noto Sans Bengali','Hind Siliguri',sans-serif;font-weight:600;background:linear-gradient(180deg,#fbf8f1,#f4f6f2 55%,#eef4f0);color:var(--ink);min-height:100vh}
 a{color:inherit;text-decoration:none}
-button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+button,input,select,textarea,table{font-family:'SolaimanLipi','Noto Sans Bengali','Hind Siliguri',sans-serif;font-weight:600}
+button{cursor:pointer;border:none;background:none;color:inherit}
 input,select,textarea{font-family:inherit;font-size:15px;width:100%;padding:11px 13px;border:1.5px solid #e3e7dd;border-radius:14px;background:#fdfefb;color:var(--ink);outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--green)}
 label{display:block;font-size:13px;font-weight:600;color:#55655a;margin:13px 0 5px}
@@ -153,6 +156,7 @@ td.r,th.r{text-align:right}
 .purpose .ar{color:#9a7422;font-size:17px;margin-top:3px}
 .purpose p{color:#44544a;font-size:15px;line-height:1.85;margin-top:14px;text-align:justify}
 @media print{
+ body{font-family:'SolaimanLipi','Noto Sans Bengali',sans-serif;font-weight:600}
   body{background:#fff}.bottom,.no-print,#toast-root{display:none!important}
   .wrap{padding:0;max-width:none}.card,.receipt{box-shadow:none;border:1px solid #ddd}
   .overlay{position:static;background:none}.sheet{max-height:none;box-shadow:none}
