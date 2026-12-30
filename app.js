@@ -56,7 +56,9 @@ gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.
 book:'<path d="M5 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5z"/><path d="M5 3v18M9 8h6"/>',
 cal:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 download:'<path d="M12 4v11m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/>',
-lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'};
+lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+mail:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+user:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5"/>'};
 const icon=(n,s=21)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[n]||''}</svg>`;
 const AVA=[['#dff2e9','#0a6e4c'],['#ffe9cf','#a05a12'],['#e2ecfd','#2b5cb8'],['#fde3e7','#b03a4b'],['#ece5fb','#6b4bb8'],['#fdf0d7','#9a7422']];
 const avaStyle=no=>{const c=AVA[(no-1)%AVA.length];return `background:${c[0]};color:${c[1]}`};
@@ -1046,32 +1048,47 @@ window.addEventListener('offline',()=>setSyncStatus('offline'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ONLINE&&session&&!$('#modal-root').innerHTML)loadRemote().then(ok=>{if(ok)render()})});
 /* ---------- login ---------- */
 function viewLogin(mode='login'){
- $('#app').innerHTML=`<div class="lock">
- <img src="icon-512.png" alt="">
- <h1>${esc(set().orgName)}</h1><div class="ar">${esc(set().arabicName)}</div>
- <p>${mode==='signup'?'নতুন হিসাব খুলুন':'লগইন করুন'}</p>
- <div style="text-align:left">
- ${mode==='signup'?field('নাম',inp('au-name')):''}
- ${field('ইমেইল',inp('au-email','','type="email" autocomplete="email"'))}
- ${field('পাসওয়ার্ড',inp('au-pass','','type="password" autocomplete="current-password"'))}
- <div id="au-err" class="err"></div>
- <div class="btnrow"><button class="btn" onclick="doAuth('${mode}')">${mode==='signup'?'হিসাব খুলুন':'লগইন'}</button></div>
- <div class="btnrow"><button class="btn soft" onclick="viewLogin('${mode==='signup'?'login':'signup'}')">${mode==='signup'?'আগে থেকে হিসাব আছে? লগইন':'নতুন হিসাব খুলুন'}</button></div>
- <div class="btnrow"><a class="btn soft" href="#/purpose-public">আমাদের উদ্দেশ্য</a></div>
- </div></div>`}
+ const af=(label,ic,inner)=>`<div class="auth-field"><label>${label}</label><div class="auth-in">${icon(ic,19)}${inner}</div></div>`;
+ $('#app').innerHTML=`<div class="auth">
+ <div class="auth-head">
+  <div class="auth-logo"><img src="icon-512.png" alt=""></div>
+  <h1>${esc(set().orgName)}</h1>
+  <div class="auth-ar">${esc(set().arabicName)}</div>
+  <div class="auth-tag"><span>সঞ্চয়</span><i></i><span>বিনিয়োগ</span><i></i><span>জনসেবা</span></div>
+ </div>
+ <form class="auth-card" onsubmit="event.preventDefault();doAuth('${mode}')">
+  <h2>${mode==='signup'?'নতুন হিসাব খুলুন':'লগইন করুন'}</h2>
+  ${mode==='signup'?af('নাম','user',inp('au-name','','autocomplete="name" placeholder="আপনার নাম"')):''}
+  ${af('ইমেইল','mail',inp('au-email','','type="email" autocomplete="email" placeholder="name@example.com"'))}
+  ${af('পাসওয়ার্ড','lock',inp('au-pass','','type="password" autocomplete="'+(mode==='signup'?'new-password':'current-password')+'" placeholder="••••••••"'))}
+  <div id="au-err" class="auth-err"></div>
+  <button type="submit" id="au-btn" class="auth-main">${mode==='signup'?'হিসাব খুলুন':'লগইন'}</button>
+  <div class="auth-or"><span>অথবা</span></div>
+  <button type="button" class="auth-alt" onclick="viewLogin('${mode==='signup'?'login':'signup'}')">${mode==='signup'?'আগে থেকে হিসাব আছে? লগইন':'নতুন হিসাব খুলুন'}</button>
+  <a class="auth-purpose" href="#/purpose-public">${icon('book',17)}আমাদের উদ্দেশ্য</a>
+ </form>
+ <div class="auth-chips">
+  <div class="auth-chip c1">${icon('wallet',20)}<span>সঞ্চয়</span></div>
+  <div class="auth-chip c2">${icon('trend',20)}<span>বিনিয়োগ</span></div>
+  <div class="auth-chip c3">${icon('heart',20)}<span>জনসেবা</span></div>
+ </div>
+ </div>`}
 async function doAuth(mode){
  const email=val('au-email'),password=val('au-pass');
  if(!email||password.length<6){$('#au-err').textContent='ইমেইল ও কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন';return}
+ const btn=$('#au-btn'),btnText=btn?btn.textContent:'';
+ if(btn){btn.disabled=true;btn.textContent='অপেক্ষা করুন…'}
+ const done=()=>{if(btn){btn.disabled=false;btn.textContent=btnText}};
  try{
   if(mode==='signup'){
    const d=await authRequest('/auth/v1/signup',{email,password,data:{name:val('au-name')}});
-   if(!d.access_token){$('#au-err').style.color='#0a6e4c';
+   if(!d.access_token){done();$('#au-err').style.color='#0a6e4c';
     $('#au-err').textContent='ইমেইলে নিশ্চিতকরণ লিংক গেছে। নিশ্চিত করে লগইন করুন।';return}
    setSession(d);
   }else setSession(await authRequest('/auth/v1/token?grant_type=password',{email,password}));
   await loadProfile();await loadRemote();sessionStorage.setItem('unlocked','1');
   toast('লগইন হয়েছে');location.hash='#/home';render();
- }catch(e){$('#au-err').textContent='লগইন হয়নি: '+e.message}}
+ }catch(e){done();$('#au-err').textContent='লগইন হয়নি: '+e.message}}
 /* ---------- user management (admin) ---------- */
 async function loadUsers(){
  const box=document.getElementById('users-box');if(!box)return;
