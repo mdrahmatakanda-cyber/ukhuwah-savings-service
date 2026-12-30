@@ -133,7 +133,7 @@ function methodSelect(id,val='cash'){return `<select id="${id}">${Object.entries
 function monthSelect(id,val){const opts=[];for(let i=-11;i<=2;i++){const ym=addMonths(thisMonth(),i);opts.push(`<option value="${ym}" ${ym===val?'selected':''}>${monthLabel(ym)}</option>`)}return `<select id="${id}">${opts.join('')}</select>`}
 const val=id=>document.getElementById(id)?.value.trim()??'';
 const num=id=>parseFloat(val(id))||0;
-function emptyState(msg){return `<div class="empty">${icon('book',40)}<div>${esc(msg)}</div></div>`}
+function emptyState(msg,action=''){return `<div class="empty">${icon('book',34)}<div>${esc(msg)}</div>${action?`<div class="empty-act">${action}</div>`:''}</div>`}
 function pageHead(title,extra=''){return `<div class="pagehead"><button class="back" onclick="history.back()">${icon('back',20)}</button><h2>${esc(title)}</h2><div class="sp">${extra}</div></div>`}
 function bottomNav(active){
  const item=(route,ic,label)=>`<a href="#/${route}" class="${active===route?'on':''}">${icon(ic)}<span>${label}</span></a>`;
@@ -253,7 +253,7 @@ function viewHome(){
   <a class="tile rose" href="#/due"><div class="lab">মোট বকেয়া</div><div class="big">${money(totalDue())}</div></a>
  </div>
  <div class="card"><div class="chartlab"><span>মাসিক আদায়</span><b>এই মাসে ${money(collected)} / ${money(target)} টাকা</b></div>
-  <div class="chart">${bars.map((b,i)=>`<div class="bar ${i===5?'cur':''}"><i style="height:${Math.max(6,b.amt/maxBar*64)}px"></i><span>${MSHORT[+b.ym.slice(5)-1]}</span></div>`).join('')}</div></div>
+  <div class="chart">${bars.map((b,i)=>`<div class="bar ${i===5?'cur':''}"><em>${b.amt?money(b.amt):''}</em><i style="height:${Math.max(5,b.amt/maxBar*52)}px"></i><span>${MSHORT[+b.ym.slice(5)-1]}</span></div>`).join('')}</div></div>
  <div class="quick">
   <a class="q1" href="#/collect">${icon('plus')}জমা</a>
   <a class="q2" href="#/members">${icon('users')}সদস্য</a>
@@ -276,19 +276,19 @@ function viewMembers(){
  $('#app').innerHTML=shell('members',`
  ${pageHead('সদস্য',`<button class="btn sm" onclick="memberForm()">${icon('plus',16)} নতুন সদস্য</button>`)}
  <div class="searchbar">${icon('search',19)}<input placeholder="নাম, নম্বর বা মোবাইল খুঁজুন" value="${esc(memberQuery)}" oninput="memberQuery=this.value;memberShow=50;viewMembers();const i=document.querySelector('.searchbar input');i.focus();i.setSelectionRange(i.value.length,i.value.length)">${memberQuery?'<button class="clear" onclick="memberQuery=\'\';viewMembers()">×</button>':''}</div>
- <div class="card flush">${list.length?list.slice(0,memberShow).map(m=>{const d=memberDue(m);return `<div class="row wrap2">
+ <div class="card flush">${list.length?list.slice(0,memberShow).map(m=>{const d=memberDue(m);return `<div class="row">
   <div class="ava" style="${avaStyle(m.no)}">${bn(m.no)}</div>
   <a href="#/member/${m.id}" style="flex:1;min-width:0"><div class="nm">${esc(m.name)}${m.status==='left'?' <span class="badge grey">ছেড়েছেন</span>':''}</div>
   <div class="sm">সদস্য ${bn(m.no)} · ${bn(m.shares)} শেয়ার</div></a>
   <div class="amt">${d.due?`<span style="color:#b03a4b">${taka(d.due)}</span><br><span class="badge due">বাকি</span>`:`<span class="badge ok">পরিশোধিত</span>`}</div>
-  <div class="actions"><a class="btn sm soft" href="#/member/${m.id}">বিস্তারিত</a>${rowActions(`memberForm('${m.id}')`,`askBinDelete('member','${m.id}','${esc(m.name)}')`)}</div></div>`}).join(''):emptyState('কোনো সদস্য নেই')}
+  ${rowActions(`memberForm('${m.id}')`,`askBinDelete('member','${m.id}','${esc(m.name)}')`)}</div>`}).join(''):emptyState('কোনো সদস্য নেই',`<button class="btn sm" onclick="memberForm()">${icon('plus',15)} নতুন সদস্য</button>`)}
  ${list.length>memberShow?`<div style="padding:12px 0"><button class="btn soft" onclick="memberShow+=50;viewMembers()">আরো দেখুন (${bn(list.length-memberShow)} বাকি)</button></div>`:''}</div>`)}
 function memberForm(id){
  const m=id?memberById(id):{name:'',mobile:'',shares:1,joinDate:today(),nominee:'',address:'',status:'active'};
  openSheet(`<h3>${id?'সদস্য সম্পাদনা':'নতুন সদস্য'}</h3>
  ${field('নাম *',inp('mf-name',m.name))}
- ${field('মোবাইল',inp('mf-mobile',m.mobile,'inputmode="tel"'))}
- ${field('শেয়ার সংখ্যা *',inp('mf-shares',m.shares,'inputmode="numeric" type="number" min="1"'))}
+ <div class="set-2col"><div>${field('মোবাইল',inp('mf-mobile',m.mobile,'inputmode="tel"'))}</div>
+ <div>${field('শেয়ার সংখ্যা *',inp('mf-shares',m.shares,'inputmode="numeric" type="number" min="1"'))}</div></div>
  ${field('যোগদানের তারিখ',inp('mf-join',m.joinDate,'type="date"'))}
  ${field('নমিনি (ঐচ্ছিক)',inp('mf-nominee',m.nominee))}
  ${field('ঠিকানা (ঐচ্ছিক)',inp('mf-address',m.address))}
@@ -324,9 +324,9 @@ function viewMember(id){
  <button class="btn soft" onclick="printPage()">${icon('print',17)} বিবরণী ছাপুন</button></div></div>
  <div class="sect"><h3>পাসবুক</h3></div>
  <div class="card flush">${deps.length?deps.slice(0,100).map(x=>`<div class="row">
-  <a href="#/receipt/${x.id}" style="flex:1"><div class="nm">${taka(x.amount)}</div>
-  <div class="sm">রসিদ ${bn(x.receiptNo)} · ${monthLabel(x.forMonth)} · ${METHODS[x.method]}</div></a>
-  <div class="amt"><div class="sm">${dateLabel(x.date)}</div></div>
+  <a href="#/receipt/${x.id}" style="flex:1;min-width:0"><div class="nm">${taka(x.amount)}</div>
+  <div class="sm ellipsis">রসিদ ${bn(x.receiptNo)} · ${METHODS[x.method]}</div></a>
+  <div class="amt"><div class="sm nowrap">${dateLabel(x.date)}</div></div>
   ${rowActions(`depositForm('${x.id}')`,`askBinDelete('deposit','${x.id}','রসিদ ${bn(x.receiptNo)}')`)}</div>`).join(''):emptyState('কোনো জমা নেই')}</div>`)}
 function printPage(){window.print()}
 /* ---------- deposits ---------- */
@@ -343,8 +343,9 @@ function viewCollect(memberId){
  ${d.advance?`<div class="sumrow"><span>অগ্রিম আছে</span><b>${taka(d.advance)}</b></div>`:''}
  ${field('কোন মাসের জমা',monthSelect('cf-month',thisMonth()))}
  ${field('পরিমাণ (টাকা) *',inp('cf-amount',d.due||d.per,'inputmode="numeric" type="number" min="1"'))}
- ${field('তারিখ',inp('cf-date',today(),'type="date"'))}
- ${field('মাধ্যম',methodSelect('cf-method'))}
+ <div class="amt-chips">${d.due?`<button type="button" class="chip" onclick="document.getElementById('cf-amount').value=${d.due}">বকেয়া ${taka(d.due)}</button>`:''}<button type="button" class="chip" onclick="document.getElementById('cf-amount').value=${d.per}">মাসিক ${taka(d.per)}</button></div>
+ <div class="set-2col"><div>${field('তারিখ',inp('cf-date',today(),'type="date"'))}</div>
+ <div>${field('মাধ্যম',methodSelect('cf-method'))}</div></div>
  ${field('লেনদেন নম্বর (ঐচ্ছিক)',inp('cf-txid'))}
  ${field('নোট (ঐচ্ছিক)',inp('cf-note'))}
  <div id="cf-err" class="err"></div>
@@ -369,12 +370,12 @@ function viewDeposits(){
  <div class="filters"><input type="month" value="${depMonth}" onchange="depMonth=this.value;depShow=50;viewDeposits()">
  <select onchange="depMethod=this.value;depShow=50;viewDeposits()"><option value="">সব মাধ্যম</option>${Object.entries(METHODS).map(([k,v])=>`<option value="${k}" ${k===depMethod?'selected':''}>${v}</option>`).join('')}</select>
  <button class="iconbtn" style="width:46px;height:46px;border-radius:14px" onclick="exportDepositsCsv()" aria-label="CSV">${icon('download',19)}</button></div>
- <div class="card flush">${list.length?list.slice(0,depShow).map(x=>{const m=memberById(x.memberId);return `<div class="row wrap2">
+ <div class="card flush">${list.length?list.slice(0,depShow).map(x=>{const m=memberById(x.memberId);return `<div class="row">
   <div class="ava" style="${m?avaStyle(m.no):''}">${m?bn(m.no):'?'}</div>
   <a href="#/receipt/${x.id}" style="flex:1;min-width:0"><div class="nm">${m?esc(m.name):'সদস্য'}</div>
-  <div class="sm">রসিদ ${bn(x.receiptNo)} · ${monthLabel(x.forMonth)} · ${METHODS[x.method]}</div></a>
-  <div class="amt">${taka(x.amount)}<div class="sm">${dateLabel(x.date)}</div></div>
-  <div class="actions">${rowActions(`depositForm('${x.id}')`,`askBinDelete('deposit','${x.id}','রসিদ ${bn(x.receiptNo)}')`)}</div></div>`}).join(''):emptyState('কোনো জমা নেই')}
+  <div class="sm ellipsis">রসিদ ${bn(x.receiptNo)} · ${MSHORT[+x.forMonth.slice(5)-1]} ${bn(x.forMonth.slice(0,4))} · ${METHODS[x.method]}</div></a>
+  <div class="amt">${taka(x.amount)}<div class="sm nowrap">${dateLabel(x.date)}</div></div>
+  ${rowActions(`depositForm('${x.id}')`,`askBinDelete('deposit','${x.id}','রসিদ ${bn(x.receiptNo)}')`)}</div>`}).join(''):emptyState('কোনো জমা নেই',`<a class="btn sm" href="#/collect">${icon('plus',15)} জমা নিন</a>`)}
  ${list.length>depShow?`<div style="padding:12px 0"><button class="btn soft" onclick="depShow+=50;viewDeposits()">আরো দেখুন (${bn(list.length-depShow)} বাকি)</button></div>`:''}</div>`)}
 function exportDepositsCsv(){
  const rows=[['রসিদ','সদস্য','মাস','তারিখ','পরিমাণ','মাধ্যম','লেনদেন নম্বর']];
@@ -425,14 +426,13 @@ function viewDue(){
  <div class="bento" style="grid-template-columns:1fr 1fr">
  <div class="tile rose"><div class="lab">মোট বকেয়া</div><div class="big">${money(totalDue())}</div></div>
  <div class="tile peach"><div class="lab">বকেয়া সদস্য</div><div class="big">${bn(list.length)} জন</div></div></div>
- <div class="card flush">${list.length?list.map(({m,d})=>`<div class="row">
+ <div class="card flush">${list.length?list.map(({m,d})=>`<div class="row wrap2">
   <div class="ava" style="${avaStyle(m.no)}">${bn(m.no)}</div>
   <div style="flex:1;min-width:0"><div class="nm">${esc(m.name)}</div>
-  <div class="sm">${bn(d.monthsBehind)} মাস বাকি: ${d.dueMonths.map(x=>monthLabel(x.ym)).join(', ')}</div>
-  ${set().lateFeeOn&&set().lateFee?`<div class="sm">বিলম্ব ফি: ${taka(d.monthsBehind*+set().lateFee)}</div>`:''}</div>
-  <div class="amt" style="color:#b03a4b">${taka(d.due)}</div>
+  <div class="sm">${bn(d.monthsBehind)} মাস বাকি: ${d.dueMonths.map(x=>monthLabel(x.ym)).join(', ')}${set().lateFeeOn&&set().lateFee?' · বিলম্ব ফি '+taka(d.monthsBehind*+set().lateFee):''}</div></div>
+  <div class="actions due-actions"><span class="due-amt">${taka(d.due)}</span>
   ${m.mobile?`<a class="iconbtn wa" target="_blank" href="${waLink(m.mobile,dueReminder(m))}" aria-label="WhatsApp">${icon('msg',17)}</a>`:''}
-  <a class="btn sm" href="#/collect/${m.id}">জমা নিন</a></div>`).join(''):emptyState('কারো বকেয়া নেই, আলহামদুলিল্লাহ')}</div>`)}
+  <a class="btn sm" href="#/collect/${m.id}">জমা নিন</a></div></div>`).join(''):emptyState('কারো বকেয়া নেই, আলহামদুলিল্লাহ')}</div>`)}
 /* ---------- income / expense / service entries ---------- */
 let entryMonth=thisMonth();
 function entryList(type){return S.entries.filter(e=>e.type===type&&(!entryMonth||e.date.slice(0,7)===entryMonth))
@@ -498,7 +498,7 @@ function viewInvestments(){
   <a href="#/investment/${i.id}"><div class="nm">${esc(i.name)} ${i.closed?'<span class="badge grey">বন্ধ</span>':'<span class="badge ok">চলমান</span>'}</div>
   <div class="sm">${dateLabel(i.date)} · লাভ ${taka(prof)}${ret?' · ফেরত '+taka(ret):''}</div></a></div>
   <div class="amt">${taka(i.amount)}</div>
-  ${rowActions(`investmentForm('${i.id}')`,`askBinDelete('investment','${i.id}','${esc(i.name)}')`)}</div>`}).join(''):emptyState('কোনো বিনিয়োগ নেই')}</div>`)}
+  ${rowActions(`investmentForm('${i.id}')`,`askBinDelete('investment','${i.id}','${esc(i.name)}')`)}</div>`}).join(''):emptyState('কোনো বিনিয়োগ নেই',`<button class="btn sm" onclick="investmentForm()">${icon('plus',15)} নতুন বিনিয়োগ</button>`)}</div>`)}
 function investmentForm(id){
  const i=id?S.investments.find(x=>x.id===id):{name:'',date:today(),amount:'',method:'cash',note:''};
  openSheet(`<h3>${id?'বিনিয়োগ সম্পাদনা':'নতুন বিনিয়োগ'}</h3>
@@ -654,7 +654,7 @@ function viewQard(){
   <a href="#/loan/${l.id}" style="flex:1;min-width:0"><div class="nm">${m?esc(m.name):'সদস্য'}</div>
   <div class="sm">${dateLabel(l.date)} · নেওয়া ${taka(l.amount)}</div></a>
   <div class="amt">${o?taka(o)+'<br><span class="badge due">বাকি</span>':'<span class="badge ok">শোধ</span>'}</div>
-  ${rowActions(`loanForm('${l.id}')`,`askBinDelete('loan','${l.id}','করয')`)}</div>`}).join(''):emptyState('কোনো করয নেই')}</div>`)}
+  ${rowActions(`loanForm('${l.id}')`,`askBinDelete('loan','${l.id}','করয')`)}</div>`}).join(''):emptyState('কোনো করয নেই',`<button class="btn sm" onclick="loanForm()">${icon('plus',15)} করয দিন</button>`)}</div>`)}
 function loanForm(id){
  const l=id?S.loans.find(x=>x.id===id):{memberId:'',amount:'',date:today(),method:'cash',note:''};
  openSheet(`<h3>${id?'করয সম্পাদনা':'করয দিন'}</h3>
@@ -717,7 +717,7 @@ function viewNotices(){
  <div style="flex:1;min-width:0"><div class="nm">${esc(n.title)} <span class="badge ${n.type==='meeting'?'warn':'ok'}">${n.type==='meeting'?'সভা':'নোটিশ'}</span></div>
  <div class="sm">${dateLabel(n.date)}</div>
  ${n.body?`<div style="font-size:14px;line-height:1.7;margin-top:4px;white-space:pre-wrap">${esc(n.body)}</div>`:''}</div>
- ${rowActions(`noticeForm('${n.id}')`,`askBinDelete('notice','${n.id}','${esc(n.title)}')`)}</div>`).join(''):emptyState('কোনো নোটিশ নেই')}</div>`)}
+ ${rowActions(`noticeForm('${n.id}')`,`askBinDelete('notice','${n.id}','${esc(n.title)}')`)}</div>`).join(''):emptyState('কোনো নোটিশ নেই',`<button class="btn sm" onclick="noticeForm()">${icon('plus',15)} নতুন নোটিশ</button>`)}</div>`)}
 function noticeForm(id){
  const n=id?S.notices.find(x=>x.id===id):{type:'notice',title:'',date:today(),body:''};
  openSheet(`<h3>${id?'সম্পাদনা':'নতুন নোটিশ / সভা'}</h3>
@@ -824,11 +824,11 @@ function viewPurpose(){
 function viewBin(){
  $('#app').innerHTML=shell('home',`
  ${pageHead('রিসাইকেল বিন',S.bin.length&&isAdmin()?`<button class="btn sm danger" onclick="emptyBin()">বিন খালি করুন</button>`:'')}
- <div class="card flush">${S.bin.length?S.bin.map(b=>`<div class="row">
+ <div class="card flush">${S.bin.length?S.bin.map(b=>`<div class="row wrap2">
  <div style="flex:1;min-width:0"><div class="nm">${esc(b.label)}</div>
  <div class="sm">${BIN_KINDS[b.kind]||b.kind}${b.detail?' · '+esc(b.detail):''} · ডিলিট ${dateLabel(b.deletedAt)}</div></div>
- <button class="btn sm soft" onclick="restoreBin('${b.id}')">ফিরিয়ে আনুন</button>
- ${isAdmin()?`<button class="btn sm danger" onclick="purgeBin('${b.id}')">সম্পূর্ণ ডিলিট</button>`:''}
+ <div class="actions bin-actions"><button class="btn sm soft" onclick="restoreBin('${b.id}')">ফিরিয়ে আনুন</button>
+ ${isAdmin()?`<button class="btn sm danger" onclick="purgeBin('${b.id}')">সম্পূর্ণ ডিলিট</button>`:''}</div>
  </div>`).join(''):emptyState('বিন খালি')}</div>`)}
 /* ---------- settings ---------- */
 function viewSettings(){
@@ -849,7 +849,7 @@ function viewSettings(){
  ${sec('book','c-green','প্রতিষ্ঠান',`
   ${field('নাম',inp('st-org',s.orgName))}
   ${field('আরবি নাম',inp('st-arabic',s.arabicName))}
-  ${field('উদ্দেশ্য',`<textarea id="st-purpose" rows="5">${esc(s.purpose)}</textarea>`)}`)}
+  ${field('উদ্দেশ্য',`<textarea id="st-purpose" rows="4">${esc(s.purpose)}</textarea>`)}`)}
  ${sec('wallet','c-peach','জমার নিয়ম',`
   ${field('শেয়ারপ্রতি মাসিক জমা (টাকা)',inp('st-pershare',s.perShare,'inputmode="numeric" type="number" min="1"'))}
   <div class="set-2col"><div>${field('জমা শুরুর তারিখ',inp('st-wstart',s.windowStart,'inputmode="numeric" type="number" min="1" max="28"'))}</div>
@@ -881,7 +881,7 @@ function viewSettings(){
  <section class="card set-card danger-card">
   <div class="set-head"><span class="set-ic c-rose">${icon('trash',20)}</span><h3>বিপদজনক</h3></div>
   <div class="danger-opt"><div class="danger-t"><b>শুধু তথ্য মুছুন</b>
-   <span>সদস্য, জমা, হিসাব মুছে যাবে। মালিকের লগইন হিসাব থাকবে।</span></div>
+   <span>সদস্য, জমা, হিসাব—সব তথ্য মুছে যাবে। মালিকের লগইন হিসাব ঠিক থাকবে।</span></div>
    <button class="btn danger" onclick="clearAllData()">শুধু তথ্য মুছুন</button></div>
   <div class="danger-opt"><div class="danger-t"><b>সব তথ্য ও মালিকের হিসাব মুছে লগ আউট</b>
    <span>সব তথ্যের সঙ্গে মালিকের লগইন হিসাবও মুছে যাবে। তারপর অন্য ইমেইল দিয়ে নতুন করে হিসাব তৈরি করা যাবে।</span></div>
