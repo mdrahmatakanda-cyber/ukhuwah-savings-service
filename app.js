@@ -60,7 +60,7 @@ lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 
 mail:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>',
 user:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5"/>'};
 const icon=(n,s=21)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[n]||''}</svg>`;
-const AVA=[['#dff2e9','#0a6e4c'],['#ffe9cf','#a05a12'],['#e2ecfd','#2b5cb8'],['#fde3e7','#b03a4b'],['#ece5fb','#6b4bb8'],['#fdf0d7','#9a7422']];
+const AVA=[['#dff2e9','var(--green)'],['#ffe9cf','#a05a12'],['#e2ecfd','#2b5cb8'],['#fde3e7','var(--rose-ink)'],['#ece5fb','#6b4bb8'],['#fdf0d7','#9a7422']];
 const avaStyle=no=>{const c=AVA[(no-1)%AVA.length];return `background:${c[0]};color:${c[1]}`};
 /* ---------- data layer ---------- */
 const KEY='ukhuwah-samiti-v1';
@@ -127,12 +127,25 @@ function confirmBox(title,body,okLabel,onOk){
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
  <button class="btn danger" id="cf-ok">${esc(okLabel)}</button></div>`);
  $('#cf-ok').onclick=()=>{closeSheet();onOk()}}
-const field=(label,inner)=>`<label>${label}</label>${inner}`;
+const field=(label,inner)=>`<label>${label.replace(/\s*\(ঐচ্ছিক\)/,' <span class="opt-small">ঐচ্ছিক</span>')}</label>${inner}`;
 const inp=(id,val='',attrs='')=>`<input id="${id}" value="${esc(val)}" ${attrs}>`;
 function methodSelect(id,val='cash'){return `<select id="${id}">${Object.entries(METHODS).map(([k,v])=>`<option value="${k}" ${k===val?'selected':''}>${v}</option>`).join('')}</select>`}
 function monthSelect(id,val){const opts=[];for(let i=-11;i<=2;i++){const ym=addMonths(thisMonth(),i);opts.push(`<option value="${ym}" ${ym===val?'selected':''}>${monthLabel(ym)}</option>`)}return `<select id="${id}">${opts.join('')}</select>`}
 const val=id=>document.getElementById(id)?.value.trim()??'';
-const num=id=>parseFloat(val(id))||0;
+const num=id=>parseFloat(val(id).replace(/[০-৯]/g,d=>BN.indexOf(d)).replace(/[^0-9.]/g,''))||0;
+const zeroCls=v=>+v===0?' class="zero-amt"':'';
+function dateField(id,valStr){const v=valStr||today();const[y,m,d]=v.split('-').map(Number);const cy=new Date().getFullYear();
+ const days=Array.from({length:31},(_,i)=>`<option value="${i+1}" ${i+1===d?'selected':''}>${bn(i+1)}</option>`).join('');
+ const mons=MSHORT.map((mn,i)=>`<option value="${i+1}" ${i+1===m?'selected':''}>${mn}</option>`).join('');
+ const yrs=Array.from({length:12},(_,i)=>cy+1-i).map(yy=>`<option value="${yy}" ${yy===y?'selected':''}>${bn(yy)}</option>`).join('');
+ return `<div class="datepick"><input type="hidden" id="${id}" value="${v}"><select aria-label="দিন" onchange="syncDate('${id}')">${days}</select><select aria-label="মাস" onchange="syncDate('${id}')">${mons}</select><select aria-label="বছর" onchange="syncDate('${id}')">${yrs}</select></div>`}
+function syncDate(id){const h=document.getElementById(id);const sel=h.parentElement.querySelectorAll('select');
+ const dim=new Date(+sel[2].value,+sel[1].value,0).getDate();const d=Math.min(+sel[0].value,dim);
+ h.value=sel[2].value+'-'+String(sel[1].value).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
+function monthFilter(valStr,onchange,allowEmpty){const opts=[];
+ if(allowEmpty)opts.push(`<option value="" ${!valStr?'selected':''}>সব মাস</option>`);
+ for(let i=1;i>=-23;i--){const ym=addMonths(thisMonth(),i);opts.push(`<option value="${ym}" ${ym===valStr?'selected':''}>${monthLabel(ym)}</option>`)}
+ return `<select onchange="${onchange}">${opts.join('')}</select>`}
 function emptyState(msg,action=''){return `<div class="empty">${icon('book',34)}<div>${esc(msg)}</div>${action?`<div class="empty-act">${action}</div>`:''}</div>`}
 function pageHead(title,extra=''){return `<div class="pagehead"><button class="back" onclick="history.back()">${icon('back',20)}</button><h2>${esc(title)}</h2><div class="sp">${extra}</div></div>`}
 function bottomNav(active){
@@ -218,9 +231,9 @@ function memberSelfView(){
  if(!m){$('#ms-err').textContent='সদস্য নম্বর বা মোবাইল মেলেনি';return}
  const d=memberDue(m),profit=sum(S.profitLedger.filter(p=>p.memberId===m.id),p=>+p.amount);
  const deps=[...memberDeposits(m.id)].sort((a,b)=>b.date.localeCompare(a.date));
- openSheet(`<h3>${esc(m.name)}</h3><div style="color:#7d8a80;font-size:13px">সদস্য ${bn(m.no)} · ${bn(m.shares)} শেয়ার</div>
+ openSheet(`<h3>${esc(m.name)}</h3><div style="color:var(--muted);font-size:13px">সদস্য ${bn(m.no)} · ${bn(m.shares)} শেয়ার</div>
  <div class="stat3"><div class="stat"><div class="v">${money(d.paid)}</div><div class="l">মোট জমা টাকা</div></div>
- <div class="stat"><div class="v" style="color:${d.due?'#b03a4b':'#0a6e4c'}">${money(d.due)}</div><div class="l">বকেয়া টাকা</div></div>
+ <div class="stat"><div class="v" style="color:${d.due?'var(--rose-ink)':'var(--green)'}">${money(d.due)}</div><div class="l">বকেয়া টাকা</div></div>
  <div class="stat"><div class="v">${money(profit)}</div><div class="l">লাভ পেয়েছেন</div></div></div>
  <div class="sect"><h3>রসিদ</h3></div>
  ${deps.length?deps.map(x=>`<div class="row"><div><div class="nm">${taka(x.amount)}</div><div class="sm">রসিদ ${bn(x.receiptNo)} · ${monthLabel(x.forMonth)}</div></div><div class="amt"><div class="sm">${dateLabel(x.date)}</div></div></div>`).join(''):emptyState('কোনো জমা নেই')}
@@ -253,7 +266,7 @@ function viewHome(){
   <a class="tile rose" href="#/due"><div class="lab">মোট বকেয়া</div><div class="big">${money(totalDue())}</div></a>
  </div>
  <div class="card"><div class="chartlab"><span>মাসিক আদায়</span><b>এই মাসে ${money(collected)} / ${money(target)} টাকা</b></div>
-  <div class="chart">${bars.map((b,i)=>`<div class="bar ${i===5?'cur':''}"><em>${b.amt?money(b.amt):''}</em><i style="height:${Math.max(5,b.amt/maxBar*52)}px"></i><span>${MSHORT[+b.ym.slice(5)-1]}</span></div>`).join('')}</div></div>
+  <div class="chart">${bars.map((b,i)=>`<div class="bar ${i===5?'cur':''}"><em>${b.amt?money(b.amt):''}</em><i class="${b.amt?'':'bar-empty'}" style="height:${b.amt?Math.max(8,b.amt/maxBar*52):5}px"></i><span>${MSHORT[+b.ym.slice(5)-1]}</span></div>`).join('')}</div></div>
  <div class="quick">
   <a class="q1" href="#/collect">${icon('plus')}জমা</a>
   <a class="q2" href="#/members">${icon('users')}সদস্য</a>
@@ -276,12 +289,12 @@ function viewMembers(){
  $('#app').innerHTML=shell('members',`
  ${pageHead('সদস্য',`<button class="btn sm" onclick="memberForm()">${icon('plus',16)} নতুন সদস্য</button>`)}
  <div class="searchbar">${icon('search',19)}<input placeholder="নাম, নম্বর বা মোবাইল খুঁজুন" value="${esc(memberQuery)}" oninput="memberQuery=this.value;memberShow=50;viewMembers();const i=document.querySelector('.searchbar input');i.focus();i.setSelectionRange(i.value.length,i.value.length)">${memberQuery?'<button class="clear" onclick="memberQuery=\'\';viewMembers()">×</button>':''}</div>
- <div class="card flush">${list.length?list.slice(0,memberShow).map(m=>{const d=memberDue(m);return `<div class="row">
+ <div class="card flush">${list.length?list.slice(0,memberShow).map(m=>{const d=memberDue(m);return `<a class="row member-row" href="#/member/${m.id}">
   <div class="ava" style="${avaStyle(m.no)}">${bn(m.no)}</div>
-  <a href="#/member/${m.id}" style="flex:1;min-width:0"><div class="nm">${esc(m.name)}${m.status==='left'?' <span class="badge grey">ছেড়েছেন</span>':''}</div>
-  <div class="sm">সদস্য ${bn(m.no)} · ${bn(m.shares)} শেয়ার</div></a>
-  <div class="amt">${d.due?`<span style="color:#b03a4b">${taka(d.due)}</span><br><span class="badge due">বাকি</span>`:`<span class="badge ok">পরিশোধিত</span>`}</div>
-  ${rowActions(`memberForm('${m.id}')`,`askBinDelete('member','${m.id}','${esc(m.name)}')`)}</div>`}).join(''):emptyState('কোনো সদস্য নেই',`<button class="btn sm" onclick="memberForm()">${icon('plus',15)} নতুন সদস্য</button>`)}
+  <div style="flex:1;min-width:0"><div class="nm">${esc(m.name)}${m.status==='left'?' <span class="badge grey">ছেড়েছেন</span>':''}</div>
+  <div class="sm">সদস্য ${bn(m.no)} · ${bn(m.shares)} শেয়ার</div></div>
+  <div class="amt">${d.due?`<span style="color:var(--rose-ink)">${taka(d.due)}</span> <span class="badge due">বাকি</span>`:`<span class="badge ok">পরিশোধিত</span>`}</div>
+</a>`}).join(''):emptyState('কোনো সদস্য নেই',`<button class="btn sm" onclick="memberForm()">${icon('plus',15)} নতুন সদস্য</button>`)}
  ${list.length>memberShow?`<div style="padding:12px 0"><button class="btn soft" onclick="memberShow+=50;viewMembers()">আরো দেখুন (${bn(list.length-memberShow)} বাকি)</button></div>`:''}</div>`)}
 function memberForm(id){
  const m=id?memberById(id):{name:'',mobile:'',shares:1,joinDate:today(),nominee:'',address:'',status:'active'};
@@ -289,7 +302,7 @@ function memberForm(id){
  ${field('নাম *',inp('mf-name',m.name))}
  <div class="set-2col"><div>${field('মোবাইল',inp('mf-mobile',m.mobile,'inputmode="tel"'))}</div>
  <div>${field('শেয়ার সংখ্যা *',inp('mf-shares',m.shares,'inputmode="numeric" type="number" min="1"'))}</div></div>
- ${field('যোগদানের তারিখ',inp('mf-join',m.joinDate,'type="date"'))}
+ ${field('যোগদানের তারিখ',dateField('mf-join',m.joinDate))}
  ${field('নমিনি (ঐচ্ছিক)',inp('mf-nominee',m.nominee))}
  ${field('ঠিকানা (ঐচ্ছিক)',inp('mf-address',m.address))}
  ${id?field('অবস্থা',`<select id="mf-status"><option value="active" ${m.status==='active'?'selected':''}>চলমান</option><option value="left" ${m.status==='left'?'selected':''}>ছেড়েছেন</option></select>`):''}
@@ -317,7 +330,7 @@ function viewMember(id){
  ${m.mobile?`<div class="sm">মোবাইল ${bn(m.mobile)}</div>`:''}${m.nominee?`<div class="sm">নমিনি: ${esc(m.nominee)}</div>`:''}${m.address?`<div class="sm">${esc(m.address)}</div>`:''}</div>
  ${m.mobile&&d.due?`<a class="iconbtn wa" style="margin-left:auto" target="_blank" href="${waLink(m.mobile,dueReminder(m))}">${icon('msg',18)}</a>`:''}</div>
  <div class="stat3"><div class="stat"><div class="v">${money(d.paid)}</div><div class="l">মোট জমা</div></div>
- <div class="stat"><div class="v" style="color:${d.due?'#b03a4b':'#0a6e4c'}">${money(d.due)}</div><div class="l">বকেয়া${d.monthsBehind?' ('+bn(d.monthsBehind)+' মাস)':''}</div></div>
+ <div class="stat"><div class="v" style="color:${d.due?'var(--rose-ink)':'var(--green)'}">${money(d.due)}</div><div class="l">বকেয়া${d.monthsBehind?' ('+bn(d.monthsBehind)+' মাস)':''}</div></div>
  <div class="stat"><div class="v">${money(profit)}</div><div class="l">লাভ পেয়েছেন</div></div></div>
  ${d.advance?`<div class="sumrow"><span>অগ্রিম জমা</span><b>${taka(d.advance)}</b></div>`:''}
  <div class="btnrow"><a class="btn" href="#/collect/${id}">${icon('plus',17)} জমা নিন</a>
@@ -339,14 +352,14 @@ function viewCollect(memberId){
  <div class="card">
  ${members.length?`
  ${field('সদস্য',`<select id="cf-member" onchange="location.hash='#/collect/'+this.value">${members.map(m=>`<option value="${m.id}" ${m.id===sel?'selected':''}>${bn(m.no)} · ${esc(m.name)} (${bn(m.shares)} শেয়ার)</option>`).join('')}</select>`)}
- <div class="sumrow"><span>বকেয়া</span><b style="color:${d.due?'#b03a4b':'#0a6e4c'}">${taka(d.due)}</b></div>
+ <div class="sumrow"><span>বকেয়া</span><b style="color:${d.due?'var(--rose-ink)':'var(--green)'}">${taka(d.due)}</b></div>
  ${d.advance?`<div class="sumrow"><span>অগ্রিম আছে</span><b>${taka(d.advance)}</b></div>`:''}
  ${field('কোন মাসের জমা',monthSelect('cf-month',thisMonth()))}
- ${field('পরিমাণ (টাকা) *',inp('cf-amount',d.due||d.per,'inputmode="numeric" type="number" min="1"'))}
- <div class="amt-chips">${d.due?`<button type="button" class="chip" onclick="document.getElementById('cf-amount').value=${d.due}">বকেয়া ${taka(d.due)}</button>`:''}<button type="button" class="chip" onclick="document.getElementById('cf-amount').value=${d.per}">মাসিক ${taka(d.per)}</button></div>
- <div class="set-2col"><div>${field('তারিখ',inp('cf-date',today(),'type="date"'))}</div>
- <div>${field('মাধ্যম',methodSelect('cf-method'))}</div></div>
- ${field('লেনদেন নম্বর (ঐচ্ছিক)',inp('cf-txid'))}
+ <div class="set-2col"><div>${field('পরিমাণ (টাকা) *',inp('cf-amount',bn(d.due||d.per),'inputmode="numeric" class="amt-input" oninput="this.value=bn(this.value.replace(/[^0-9০-৯]/g,\'\'))"'))}</div>
+ <div>${field('তারিখ',dateField('cf-date',today()))}</div></div>
+ <div class="amt-chips">${d.due?`<button type="button" class="chip" onclick="document.getElementById('cf-amount').value=bn(${d.due})">বকেয়া ${taka(d.due)}</button>`:''}<button type="button" class="chip" onclick="document.getElementById('cf-amount').value=bn(${d.per})">মাসিক ${taka(d.per)}</button></div>
+ <div class="set-2col"><div>${field('মাধ্যম',methodSelect('cf-method'))}</div>
+ <div>${field('লেনদেন নম্বর (ঐচ্ছিক)',inp('cf-txid'))}</div></div>
  ${field('নোট (ঐচ্ছিক)',inp('cf-note'))}
  <div id="cf-err" class="err"></div>
  <div class="btnrow"><button class="btn" onclick="saveDeposit()">জমা সেভ করুন</button></div>`
@@ -367,7 +380,7 @@ function viewDeposits(){
  $('#app').innerHTML=shell('deposits',`
  ${pageHead('জমা ও রসিদ',`<a class="btn sm" href="#/collect">${icon('plus',16)} জমা নিন</a>`)}
  <div class="searchbar">${icon('search',19)}<input placeholder="নাম বা রসিদ নম্বর খুঁজুন" value="${esc(depQuery)}" oninput="depQuery=this.value;depShow=50;viewDeposits();const i=document.querySelector('.searchbar input');i.focus();i.setSelectionRange(i.value.length,i.value.length)">${depQuery?'<button class="clear" onclick="depQuery=\'\';viewDeposits()">×</button>':''}</div>
- <div class="filters"><input type="month" value="${depMonth}" onchange="depMonth=this.value;depShow=50;viewDeposits()">
+ <div class="filters">${monthFilter(depMonth,"depMonth=this.value;depShow=50;viewDeposits()",true)}
  <select onchange="depMethod=this.value;depShow=50;viewDeposits()"><option value="">সব মাধ্যম</option>${Object.entries(METHODS).map(([k,v])=>`<option value="${k}" ${k===depMethod?'selected':''}>${v}</option>`).join('')}</select>
  <button class="iconbtn" style="width:46px;height:46px;border-radius:14px" onclick="exportDepositsCsv()" aria-label="CSV">${icon('download',19)}</button></div>
  <div class="card flush">${list.length?list.slice(0,depShow).map(x=>{const m=memberById(x.memberId);return `<div class="row">
@@ -383,12 +396,12 @@ function exportDepositsCsv(){
  download('joma.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'));toast('CSV ডাউনলোড হয়েছে')}
 function depositForm(id){
  const x=S.deposits.find(d=>d.id===id);if(!x)return;const m=memberById(x.memberId);
- openSheet(`<h3>জমা সম্পাদনা</h3><div style="color:#7d8a80;font-size:13px">রসিদ ${bn(x.receiptNo)} · ${m?esc(m.name):''}</div>
+ openSheet(`<h3>জমা সম্পাদনা</h3><div style="color:var(--muted);font-size:13px">রসিদ ${bn(x.receiptNo)} · ${m?esc(m.name):''}</div>
  ${field('কোন মাসের জমা',monthSelect('df-month',x.forMonth))}
- ${field('পরিমাণ (টাকা) *',inp('df-amount',x.amount,'inputmode="numeric" type="number" min="1"'))}
- ${field('তারিখ',inp('df-date',x.date,'type="date"'))}
- ${field('মাধ্যম',methodSelect('df-method',x.method))}
- ${field('লেনদেন নম্বর (ঐচ্ছিক)',inp('df-txid',x.txid))}
+ <div class="set-2col"><div>${field('পরিমাণ (টাকা) *',inp('df-amount',bn(x.amount),'inputmode="numeric" class="amt-input" oninput="this.value=bn(this.value.replace(/[^0-9০-৯]/g,\'\'))"'))}</div>
+ <div>${field('তারিখ',dateField('df-date',x.date))}</div></div>
+ <div class="set-2col"><div>${field('মাধ্যম',methodSelect('df-method',x.method))}</div>
+ <div>${field('লেনদেন নম্বর (ঐচ্ছিক)',inp('df-txid',x.txid))}</div></div>
  ${field('নোট (ঐচ্ছিক)',inp('df-note',x.note))}
  <div id="df-err" class="err"></div>
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
@@ -442,15 +455,15 @@ function entryRows(type){
  return list.length?list.slice(0,100).map(e=>`<div class="row">
  <div style="flex:1;min-width:0"><div class="nm">${esc(e.head)}</div>
  <div class="sm">${dateLabel(e.date)} · ${METHODS[e.method]}${e.note?' · '+esc(e.note):''}</div></div>
- <div class="amt" style="color:${type==='income'||type==='service-income'?'#0a6e4c':'#b03a4b'}">${type==='income'||type==='service-income'?'+':'−'}${money(e.amount)}</div>
+ <div class="amt" style="color:${type==='income'||type==='service-income'?'var(--green)':'var(--rose-ink)'}">${type==='income'||type==='service-income'?'+':'−'}${money(e.amount)}</div>
  ${rowActions(`entryForm('${type}','${e.id}')`,`askBinDelete('entry','${e.id}','${esc(e.head)}')`)}</div>`).join(''):emptyState('কোনো এন্ট্রি নেই')}
 function viewEntries(){
  const inc=sum(entryList('income'),e=>+e.amount),exp=sum(entryList('expense'),e=>+e.amount);
  $('#app').innerHTML=shell('home',`
  ${pageHead('আয়-ব্যয়')}
- <div class="filters" style="margin:0 0 4px"><input type="month" value="${entryMonth}" onchange="entryMonth=this.value;viewEntries()"></div>
- <div class="stat3"><div class="stat"><div class="v" style="color:#0a6e4c">${money(inc)}</div><div class="l">আয়</div></div>
- <div class="stat"><div class="v" style="color:#b03a4b">${money(exp)}</div><div class="l">ব্যয়</div></div>
+ <div class="filters" style="margin:0 0 4px">${monthFilter(entryMonth,"entryMonth=this.value;viewEntries()",true)}</div>
+ <div class="stat3"><div class="stat"><div class="v" style="color:var(--green)">${money(inc)}</div><div class="l">আয়</div></div>
+ <div class="stat"><div class="v" style="color:var(--rose-ink)">${money(exp)}</div><div class="l">ব্যয়</div></div>
  <div class="stat"><div class="v">${money(inc-exp)}</div><div class="l">বাকি</div></div></div>
  <div class="sect"><h3>আয়</h3><button class="btn sm" onclick="entryForm('income')">${icon('plus',15)} আয় যোগ</button></div>
  <div class="card flush">${entryRows('income')}</div>
@@ -460,7 +473,7 @@ function viewEntries(){
  <div class="card">${headManager('income','আয়ের খাত')}${headManager('expense','ব্যয়ের খাত')}</div>`)}
 function headManager(type,label){
  return `<div style="margin-bottom:14px"><div style="font-weight:700;font-size:14px;margin-bottom:8px">${label}</div>
- <div style="display:flex;flex-wrap:wrap;gap:7px">${S.heads[type].map(h=>`<span class="chip" style="display:inline-flex;gap:6px;align-items:center">${esc(h)}<button onclick="confirmBox('খাত ডিলিট?','${esc(h)} রিসাইকেল বিনে যাবে।','ডিলিট',()=>deleteHead('${type}','${esc(h)}'))" aria-label="ডিলিট" style="color:#b03a4b;font-weight:800">×</button></span>`).join('')}</div>
+ <div style="display:flex;flex-wrap:wrap;gap:7px">${S.heads[type].map(h=>`<span class="chip" style="display:inline-flex;gap:6px;align-items:center">${esc(h)}<button onclick="confirmBox('খাত ডিলিট?','${esc(h)} রিসাইকেল বিনে যাবে।','ডিলিট',()=>deleteHead('${type}','${esc(h)}'))" aria-label="ডিলিট" style="color:var(--rose-ink);font-weight:800">×</button></span>`).join('')}</div>
  <div style="display:flex;gap:8px;margin-top:10px"><input id="head-${type}" placeholder="নতুন খাতের নাম">
  <button class="btn sm" style="flex:none" onclick="addHead('${type}')">যোগ করুন</button></div></div>`}
 function addHead(type){const v=val('head-'+type);if(!v){toast('খাতের নাম দিন');return}
@@ -471,7 +484,7 @@ function entryForm(type,id){
  openSheet(`<h3>${titles[type]} ${id?'সম্পাদনা':'যোগ করুন'}</h3>
  ${field('খাত',`<select id="ef-head">${S.heads[type==='service-income'?'service':type].map(h=>`<option ${h===e.head?'selected':''}>${esc(h)}</option>`).join('')}</select>`)}
  ${field('পরিমাণ (টাকা) *',inp('ef-amount',e.amount,'inputmode="numeric" type="number" min="1"'))}
- ${field('তারিখ',inp('ef-date',e.date,'type="date"'))}
+ ${field('তারিখ',dateField('ef-date',e.date))}
  ${field('মাধ্যম',methodSelect('ef-method',e.method))}
  ${field('নোট (ঐচ্ছিক)',inp('ef-note',e.note))}
  <div id="ef-err" class="err"></div>
@@ -488,7 +501,7 @@ function viewInvestments(){
  $('#app').innerHTML=shell('home',`
  ${pageHead('বিনিয়োগ',`<button class="btn sm" onclick="investmentForm()">${icon('plus',16)} নতুন বিনিয়োগ</button>`)}
  <div class="stat3"><div class="stat"><div class="v">${money(investedOut())}</div><div class="l">বিনিয়োগে আছে</div></div>
- <div class="stat"><div class="v" style="color:#0a6e4c">${money(profitTotal())}</div><div class="l">মোট লাভ</div></div>
+ <div class="stat"><div class="v" style="color:var(--green)">${money(profitTotal())}</div><div class="l">মোট লাভ</div></div>
  <div class="stat"><div class="v">${bn(S.investments.filter(i=>!i.closed).length)}</div><div class="l">চলমান প্রকল্প</div></div></div>
  <div class="card flush">${S.investments.length?[...S.investments].sort((a,b)=>b.date.localeCompare(a.date)).map(i=>{
   const txs=S.invTx.filter(t=>t.projectId===i.id);
@@ -504,7 +517,7 @@ function investmentForm(id){
  openSheet(`<h3>${id?'বিনিয়োগ সম্পাদনা':'নতুন বিনিয়োগ'}</h3>
  ${field('প্রকল্পের নাম *',inp('if-name',i.name))}
  ${field('পরিমাণ (টাকা) *',inp('if-amount',i.amount,'inputmode="numeric" type="number" min="1"'))}
- ${field('তারিখ',inp('if-date',i.date,'type="date"'))}
+ ${field('তারিখ',dateField('if-date',i.date))}
  ${field('মাধ্যম',methodSelect('if-method',i.method||'cash'))}
  ${field('নোট (ঐচ্ছিক)',inp('if-note',i.note))}
  <div id="if-err" class="err"></div>
@@ -525,7 +538,7 @@ function viewInvestment(id){
  $('#app').innerHTML=shell('home',`
  ${pageHead(i.name,rowActions(`investmentForm('${id}')`,`askBinDelete('investment','${id}','${esc(i.name)}')`))}
  <div class="stat3"><div class="stat"><div class="v">${money(i.amount)}</div><div class="l">মূলধন</div></div>
- <div class="stat"><div class="v" style="color:#0a6e4c">${money(prof)}</div><div class="l">লাভ</div></div>
+ <div class="stat"><div class="v" style="color:var(--green)">${money(prof)}</div><div class="l">লাভ</div></div>
  <div class="stat"><div class="v">${money(ret)}</div><div class="l">ফেরত এসেছে</div></div></div>
  ${i.note?`<div class="card">${esc(i.note)}</div>`:''}
  <div class="btnrow">
@@ -538,7 +551,7 @@ function viewInvestment(id){
  <div class="card flush">${txs.length?txs.map(t=>`<div class="row">
  <div style="flex:1"><div class="nm">${t.type==='profit'?'লাভ':t.type==='loss'?'ক্ষতি':'মূলধন ফেরত'}</div>
  <div class="sm">${dateLabel(t.date)} · ${METHODS[t.method||'cash']}${t.note?' · '+esc(t.note):''}</div></div>
- <div class="amt" style="color:${t.type==='loss'?'#b03a4b':'#0a6e4c'}">${t.type==='loss'?'−':'+'}${money(t.amount)}</div>
+ <div class="amt" style="color:${t.type==='loss'?'var(--rose-ink)':'var(--green)'}">${t.type==='loss'?'−':'+'}${money(t.amount)}</div>
  ${rowActions(`invTxForm('${id}','${t.type}','${t.id}')`,`askBinDelete('invTx','${t.id}','লেনদেন')`)}</div>`).join(''):emptyState('কোনো লেনদেন নেই')}</div>`)}
 function closeInvestment(id){confirmBox('প্রকল্প বন্ধ করবেন?','মূলধন ফেরতের এন্ট্রি আলাদা করে দিন।','বন্ধ করুন',()=>{S.investments.find(x=>x.id===id).closed=true;save();toast('প্রকল্প বন্ধ হয়েছে');render()})}
 function reopenInvestment(id){S.investments.find(x=>x.id===id).closed=false;save();render()}
@@ -547,7 +560,7 @@ function invTxForm(projectId,type,txId){
  const titles={profit:'লাভ',loss:'ক্ষতি',return:'মূলধন ফেরত'};
  openSheet(`<h3>${titles[type]} ${txId?'সম্পাদনা':'যোগ করুন'}</h3>
  ${field('পরিমাণ (টাকা) *',inp('tf-amount',t.amount,'inputmode="numeric" type="number" min="1"'))}
- ${field('তারিখ',inp('tf-date',t.date,'type="date"'))}
+ ${field('তারিখ',dateField('tf-date',t.date))}
  ${field('মাধ্যম',methodSelect('tf-method',t.method||'cash'))}
  ${field('নোট (ঐচ্ছিক)',inp('tf-note',t.note))}
  <div id="tf-err" class="err"></div>
@@ -565,7 +578,7 @@ function viewProfit(){
  ${pageHead('লাভ বণ্টন')}
  <div class="card">
  ${field('বণ্টনযোগ্য লাভ (টাকা) *',inp('pf-total','','inputmode="numeric" type="number" min="1" oninput="profitPreview()"'))}
- ${field('তারিখ',inp('pf-date',today(),'type="date"'))}
+ ${field('তারিখ',dateField('pf-date',today()))}
  <div class="sumrow"><span>জনসেবা তহবিলে (${bn(set().publicPct)}%)</span><b id="pf-public">০ টাকা</b></div>
  <div class="sumrow"><span>সদস্যদের মধ্যে বণ্টন</span><b id="pf-members">০ টাকা</b></div>
  <div class="sumrow"><span>শেয়ারপ্রতি</span><b id="pf-pershare">০ টাকা</b></div>
@@ -602,8 +615,8 @@ function distributionForm(id){
  const d=S.distributions.find(x=>x.id===id);if(!d)return;
  openSheet(`<h3>বণ্টন সম্পাদনা</h3>
  ${field('বণ্টনযোগ্য লাভ (টাকা) *',inp('df2-total',d.total,'inputmode="numeric" type="number" min="1"'))}
- ${field('তারিখ',inp('df2-date',d.date,'type="date"'))}
- <p style="color:#7d8a80;font-size:13px;margin-top:10px">সেভ করলে জনসেবার অংশ ও সদস্যদের লাভ আবার হিসাব হবে।</p>
+ ${field('তারিখ',dateField('df2-date',d.date))}
+ <p style="color:var(--muted);font-size:13px;margin-top:10px">সেভ করলে জনসেবার অংশ ও সদস্যদের লাভ আবার হিসাব হবে।</p>
  <div id="df2-err" class="err"></div>
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
  <button class="btn" onclick="updateDistribution('${id}')">সেভ করুন</button></div>
@@ -637,7 +650,7 @@ function entryRowsAll(type){
  return list.length?list.slice(0,100).map(e=>`<div class="row">
  <div style="flex:1;min-width:0"><div class="nm">${esc(e.head)}</div>
  <div class="sm">${dateLabel(e.date)} · ${METHODS[e.method]}${e.note?' · '+esc(e.note):''}</div></div>
- <div class="amt" style="color:${type==='service-income'?'#0a6e4c':'#b03a4b'}">${type==='service-income'?'+':'−'}${money(e.amount)}</div>
+ <div class="amt" style="color:${type==='service-income'?'var(--green)':'var(--rose-ink)'}">${type==='service-income'?'+':'−'}${money(e.amount)}</div>
  ${rowActions(`entryForm('${type}','${e.id}')`,`askBinDelete('entry','${e.id}','${esc(e.head)}')`)}</div>`).join(''):emptyState('কোনো এন্ট্রি নেই')}
 /* ---------- qard hasan ---------- */
 function viewQard(){
@@ -647,7 +660,7 @@ function viewQard(){
  <div class="bento" style="grid-template-columns:1fr 1fr">
  <div class="tile peach"><div class="lab">বাকি আছে</div><div class="big">${money(out)}</div></div>
  <div class="tile rose"><div class="lab">বাকি করয</div><div class="big">${bn(S.loans.filter(l=>loanOutstanding(l)>0).length)}টি</div></div></div>
- <p style="color:#7d8a80;font-size:13px;margin-top:12px">সুদমুক্ত করয। যত নেওয়া হয়েছে ততই ফেরত।</p>
+ <p style="color:var(--muted);font-size:13px;margin-top:12px">সুদমুক্ত করয। যত নেওয়া হয়েছে ততই ফেরত।</p>
  <div class="card flush">${S.loans.length?[...S.loans].sort((a,b)=>b.date.localeCompare(a.date)).map(l=>{
   const m=memberById(l.memberId),o=loanOutstanding(l);
   return `<div class="row"><div class="ava" style="${m?avaStyle(m.no):''}">${m?bn(m.no):'?'}</div>
@@ -660,7 +673,7 @@ function loanForm(id){
  openSheet(`<h3>${id?'করয সম্পাদনা':'করয দিন'}</h3>
  ${field('সদস্য',`<select id="lf-member">${activeMembers().map(m=>`<option value="${m.id}" ${m.id===l.memberId?'selected':''}>${bn(m.no)} · ${esc(m.name)}</option>`).join('')}</select>`)}
  ${field('পরিমাণ (টাকা) *',inp('lf-amount',l.amount,'inputmode="numeric" type="number" min="1"'))}
- ${field('তারিখ',inp('lf-date',l.date,'type="date"'))}
+ ${field('তারিখ',dateField('lf-date',l.date))}
  ${field('মাধ্যম',methodSelect('lf-method',l.method||'cash'))}
  ${field('নোট (ঐচ্ছিক)',inp('lf-note',l.note))}
  <div id="lf-err" class="err"></div>
@@ -680,7 +693,7 @@ function viewLoan(id){
  <div class="card"><div class="nm" style="font-size:17px">${m?esc(m.name):'সদস্য'}</div>
  <div class="stat3"><div class="stat"><div class="v">${money(l.amount)}</div><div class="l">নেওয়া</div></div>
  <div class="stat"><div class="v">${money(+l.amount-o)}</div><div class="l">ফেরত</div></div>
- <div class="stat"><div class="v" style="color:${o?'#b03a4b':'#0a6e4c'}">${money(o)}</div><div class="l">বাকি</div></div></div>
+ <div class="stat"><div class="v" style="color:${o?'var(--rose-ink)':'var(--green)'}">${money(o)}</div><div class="l">বাকি</div></div></div>
  ${o?`<div class="btnrow"><button class="btn" onclick="repaymentForm('${id}')">ফেরত নিন</button></div>`:''}</div>
  <div class="sect"><h3>ফেরতের হিসাব</h3></div>
  <div class="card flush">${l.repayments.length?[...l.repayments].sort((a,b)=>b.date.localeCompare(a.date)).map(r=>`<div class="row">
@@ -691,7 +704,7 @@ function repaymentForm(loanId,repId){
  const r=repId?l.repayments.find(x=>x.id===repId):{amount:loanOutstanding(l),date:today(),method:'cash'};
  openSheet(`<h3>করয ফেরত ${repId?'সম্পাদনা':'নিন'}</h3>
  ${field('পরিমাণ (টাকা) *',inp('rf-amount',r.amount,'inputmode="numeric" type="number" min="1"'))}
- ${field('তারিখ',inp('rf-date',r.date,'type="date"'))}
+ ${field('তারিখ',dateField('rf-date',r.date))}
  ${field('মাধ্যম',methodSelect('rf-method',r.method||'cash'))}
  <div id="rf-err" class="err"></div>
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
@@ -723,7 +736,7 @@ function noticeForm(id){
  openSheet(`<h3>${id?'সম্পাদনা':'নতুন নোটিশ / সভা'}</h3>
  ${field('ধরন',`<select id="nf-type"><option value="notice" ${n.type==='notice'?'selected':''}>নোটিশ</option><option value="meeting" ${n.type==='meeting'?'selected':''}>সভা</option></select>`)}
  ${field('শিরোনাম *',inp('nf-title',n.title))}
- ${field('তারিখ',inp('nf-date',n.date,'type="date"'))}
+ ${field('তারিখ',dateField('nf-date',n.date))}
  ${field('বিবরণ / সিদ্ধান্ত',`<textarea id="nf-body" rows="4">${esc(n.body)}</textarea>`)}
  <div id="nf-err" class="err"></div>
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
@@ -741,21 +754,21 @@ function viewReports(){
  let body='';
  if(reportTab==='monthly'){
   const target=totalShares()*+set().perShare,collected=collectedFor(reportMonth);
-  body=`<div class="filters" style="margin:0 0 12px"><input type="month" value="${reportMonth}" onchange="reportMonth=this.value;viewReports()"></div>
+  body=`<div class="filters" style="margin:0 0 12px">${monthFilter(reportMonth,"reportMonth=this.value;viewReports()",false)}</div>
   <div class="stat3"><div class="stat"><div class="v">${money(target)}</div><div class="l">লক্ষ্য</div></div>
-  <div class="stat"><div class="v" style="color:#0a6e4c">${money(collected)}</div><div class="l">আদায়</div></div>
-  <div class="stat"><div class="v" style="color:#b03a4b">${money(Math.max(0,target-collected))}</div><div class="l">বাকি</div></div></div>
+  <div class="stat"><div class="v" style="color:var(--green)">${money(collected)}</div><div class="l">আদায়</div></div>
+  <div class="stat"><div class="v" style="color:var(--rose-ink)">${money(Math.max(0,target-collected))}</div><div class="l">বাকি</div></div></div>
   <div class="card"><table><tr><th>সদস্য</th><th class="r">দেয়</th><th class="r">দিয়েছেন</th><th class="r">বাকি</th></tr>
   ${activeMembers().sort((a,b)=>a.no-b.no).map(m=>{const per=+m.shares*+set().perShare;
    const paid=sum(S.deposits.filter(d=>d.memberId===m.id&&d.forMonth===reportMonth),d=>+d.amount);
-   return `<tr><td>${bn(m.no)} · ${esc(m.name)}</td><td class="r">${money(per)}</td><td class="r">${money(paid)}</td><td class="r" style="color:${per-paid>0?'#b03a4b':'#0a6e4c'}">${money(Math.max(0,per-paid))}</td></tr>`}).join('')}
+   return `<tr><td>${bn(m.no)} · ${esc(m.name)}</td><td class="r">${money(per)}</td><td class="r${paid?'':' zero-amt'}">${money(paid)}</td><td class="r${per-paid>0?'':' zero-amt'}" style="color:${per-paid>0?'var(--rose-ink)':'inherit'}">${money(Math.max(0,per-paid))}</td></tr>`}).join('')}
   </table></div>`}
  if(reportTab==='incexp'){
   const list=S.entries.filter(e=>e.date.slice(0,7)===reportMonth);
   const byHead=t=>{const g={};list.filter(e=>e.type===t).forEach(e=>g[e.head]=(g[e.head]||0)+ +e.amount);return g};
   const inc=byHead('income'),exp=byHead('expense');
   const dep=collectedFor(reportMonth);
-  body=`<div class="filters" style="margin:0 0 12px"><input type="month" value="${reportMonth}" onchange="reportMonth=this.value;viewReports()"></div>
+  body=`<div class="filters" style="margin:0 0 12px">${monthFilter(reportMonth,"reportMonth=this.value;viewReports()",false)}</div>
   <div class="card"><div class="nm" style="margin-bottom:6px">আয়</div>
   <div class="sumrow"><span>সদস্য জমা</span><b>${taka(dep)}</b></div>
   ${Object.entries(inc).map(([h,v])=>`<div class="sumrow"><span>${esc(h)}</span><b>${taka(v)}</b></div>`).join('')}
@@ -775,7 +788,7 @@ function viewReports(){
   body=`<div class="card"><table><tr><th>সদস্য</th><th class="r">শেয়ার</th><th class="r">মোট জমা</th><th class="r">বকেয়া</th><th class="r">লাভ</th></tr>
   ${[...S.members].sort((a,b)=>a.no-b.no).map(m=>{const d=memberDue(m);
    const profit=sum(S.profitLedger.filter(p=>p.memberId===m.id),p=>+p.amount);
-   return `<tr><td>${bn(m.no)} · ${esc(m.name)}</td><td class="r">${bn(m.shares)}</td><td class="r">${money(d.paid)}</td><td class="r" style="color:${d.due?'#b03a4b':'inherit'}">${money(d.due)}</td><td class="r">${money(profit)}</td></tr>`}).join('')}
+   return `<tr><td>${bn(m.no)} · ${esc(m.name)}</td><td class="r">${bn(m.shares)}</td><td class="r${d.paid?'':' zero-amt'}">${money(d.paid)}</td><td class="r${d.due?'':' zero-amt'}" style="color:${d.due?'var(--rose-ink)':'inherit'}">${money(d.due)}</td><td class="r${profit?'':' zero-amt'}">${money(profit)}</td></tr>`}).join('')}
   </table></div>
   <div class="btnrow no-print"><button class="btn soft" onclick="exportMembersCsv()">${icon('download',16)} CSV</button></div>`}
  if(reportTab==='yearly'){
@@ -796,7 +809,7 @@ function viewReports(){
   <div class="sumrow"><span>বছরের বাকি</span><b>${taka(dep+inc+prof-exp-svc)}</b></div></div>
   <div class="card"><div class="nm" style="margin-bottom:8px">মাস অনুযায়ী আদায়</div>
   <table>${MONTHS.map((mn,i)=>{const ym=y+'-'+String(i+1).padStart(2,'0');
-   return `<tr><td>${mn}</td><td class="r">${taka(collectedFor(ym))}</td></tr>`}).join('')}</table></div>`}
+   const cv=collectedFor(ym);return `<tr><td>${mn}</td><td class="r${cv?'':' zero-amt'}">${taka(cv)}</td></tr>`}).join('')}</table></div>`}
  $('#app').innerHTML=shell('reports',`
  ${pageHead('রিপোর্ট',`<button class="iconbtn no-print" onclick="printPage()" aria-label="ছাপুন">${icon('print',18)}</button>`)}
  <div class="chips no-print">${tabs.map(([k,l])=>`<button class="chip ${reportTab===k?'on':''}" onclick="reportTab='${k}';viewReports()">${l}</button>`).join('')}</div>
@@ -863,7 +876,7 @@ function viewSettings(){
   <div class="ar">${esc(s.arabicName)}</div></div>
   <span class="set-role">${icon('user',14)} অ্যাডমিন</span></div>
   <button class="set-logout" onclick="confirmLogout()">${icon('back',17)} সাধারণ লগ আউট</button>
-  <div class="set-logout-note">হিসাব ও সব তথ্য ঠিক থাকবে, পরে আবার লগইন করা যাবে।</div></div>
+</div>
  ${sec('org','book','c-green','প্রতিষ্ঠান',`
   ${field('নাম',inp('st-org',s.orgName))}
   ${field('আরবি নাম',inp('st-arabic',s.arabicName))}
@@ -965,7 +978,7 @@ function wipeAllForm(){
  openSheet(`<h3>সব তথ্য ও মালিকের হিসাব মুছবেন?</h3>
  <p style="color:#55655a;font-size:14.5px;line-height:1.75">সদস্য, জমা, হিসাব, সেটিংস—<b>সব তথ্য</b> এবং <b>মালিকের লগইন হিসাবসহ সবার হিসাব</b> সম্পূর্ণ মুছে যাবে। আর ফিরিয়ে আনা যাবে না।</p>
  <p style="color:#55655a;font-size:14.5px;line-height:1.75;margin-top:8px">মোছার পর লগ আউট হয়ে যাবেন। তখন <b>অন্য ইমেইল দিয়ে নতুন করে হিসাব</b> তৈরি করা যাবে, আর প্রথম হিসাবটাই হবে অ্যাডমিন।</p>
- <p style="color:#b03a4b;font-size:14px;line-height:1.7;margin-top:8px">দরকার হলে আগে ব্যাকআপ ডাউনলোড করে রাখুন। নিশ্চিত হতে নিচে <b>মুছুন</b> লিখুন।</p>
+ <p style="color:var(--rose-ink);font-size:14px;line-height:1.7;margin-top:8px">দরকার হলে আগে ব্যাকআপ ডাউনলোড করে রাখুন। নিশ্চিত হতে নিচে <b>মুছুন</b> লিখুন।</p>
  ${field('নিশ্চিত করতে লিখুন',inp('wipe-confirm'))}
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
  <button class="btn danger-solid" onclick="wipeAllStep2()">সব মুছে লগ আউট</button></div>`)}
@@ -1121,7 +1134,7 @@ function setSyncStatus(st){
  if(!el){el=document.createElement('button');el.id='sync-pill';el.className='no-print';
   el.style.cssText='position:fixed;bottom:104px;right:16px;z-index:70;transition:all .3s ease;font-size:11px;font-weight:700;padding:5px 12px;border-radius:99px;box-shadow:0 4px 12px rgba(0,0,0,.15)';
   el.title='আবার লোড করুন';el.onclick=async()=>{await loadRemote();render()};document.body.appendChild(el)}
- const map={online:['অনলাইন','#dff2e9','#0a6e4c'],offline:['অফলাইন — সংরক্ষিত তথ্য','#fde3e7','#b03a4b'],syncing:['সিঙ্ক হচ্ছে…','#fdf0d7','#9a7422']};
+ const map={online:['অনলাইন','#dff2e9','var(--green)'],offline:['অফলাইন — সংরক্ষিত তথ্য','#fde3e7','var(--rose-ink)'],syncing:['সিঙ্ক হচ্ছে…','#fdf0d7','#9a7422']};
  const[label,bg,fg]=map[st]||map.online;el.textContent=label;el.style.background=bg;el.style.color=fg;
  el.style.display=ONLINE&&session?'block':'none'}
 window.addEventListener('online',()=>{setSyncStatus('online');if(pendingSync)scheduleSync();else loadRemote().then(()=>render())});
@@ -1158,7 +1171,7 @@ async function doAuth(mode){
  try{
   if(mode==='signup'){
    const d=await authRequest('/auth/v1/signup',{email,password,data:{name:val('au-name')}});
-   if(!d.access_token){done();$('#au-err').style.color='#0a6e4c';
+   if(!d.access_token){done();$('#au-err').style.color='var(--green)';
     $('#au-err').textContent='ইমেইলে নিশ্চিতকরণ লিংক গেছে। নিশ্চিত করে লগইন করুন।';return}
    setSession(d);
   }else setSession(await authRequest('/auth/v1/token?grant_type=password',{email,password}));
@@ -1238,7 +1251,7 @@ function viewMemberHome(){
   const deps=[...memberDeposits(m.id)].sort((a,b)=>b.date.localeCompare(a.date));
   inner+=`<div class="sect"><h3>আমার হিসাব — ${esc(m.name)}</h3></div>
   <div class="stat3"><div class="stat"><div class="v">${money(d.paid)}</div><div class="l">মোট জমা</div></div>
-  <div class="stat"><div class="v" style="color:${d.due?'#b03a4b':'#0a6e4c'}">${money(d.due)}</div><div class="l">বকেয়া</div></div>
+  <div class="stat"><div class="v" style="color:${d.due?'var(--rose-ink)':'var(--green)'}">${money(d.due)}</div><div class="l">বকেয়া</div></div>
   <div class="stat"><div class="v">${money(profit)}</div><div class="l">লাভ পেয়েছি</div></div></div>
   <div class="sect"><h3>আমার রসিদ</h3></div>
   <div class="card flush">${deps.length?deps.map(x=>`<div class="row"><div style="flex:1">

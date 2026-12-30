@@ -518,3 +518,63 @@ td.r,th.r{white-space:nowrap}
  .set-hero-t .ar{font-size:10.5px}
  .set-role{font-size:10.5px;padding:5px 8px}
 }
+
+/* ---------- design polish 2026-12-31 (skill audit) ---------- */
+:root{--muted:#5f6f63;--rose-ink:#b03a4b;--gold-ink:#8a6414;
+ --fs-xs:12px;--fs-sm:13.5px;--fs-md:15px;--fs-lg:17px;--fs-xl:22px;--fs-xxl:27px}
+/* type scale bound */
+body{font-size:var(--fs-md)}
+.head h1,.pagehead h2{font-size:var(--fs-lg)}
+.head .sub,.chartlab,.sect a{font-size:var(--fs-xs)}
+.tile .lab,.fundmeta,label,.sm,.row .sm,.empty{font-size:var(--fs-sm)}
+.row .nm,.sumrow,.switch{font-size:var(--fs-md)}
+.sect h3,.sheet h3,.set-head h3{font-size:var(--fs-lg)}
+.tile.peach .big,.tile.rose .big,.stat .v{font-size:var(--fs-xl)}
+.tile .big{font-size:var(--fs-xxl)}
+.badge{font-size:var(--fs-xs);padding:3px 9px}
+.badge.grey{color:#4c5a4f}.badge.warn{color:var(--gold-ink)}
+.bar span,.bar em{font-size:var(--fs-xs);color:var(--muted)}
+.bottom a{font-size:var(--fs-xs);color:#5c6f63}
+.menu-grid a,.quick a,.quick button{font-size:var(--fs-xs)}
+th{font-size:var(--fs-xs)}table{font-size:var(--fs-sm)}
+/* colour discipline: আরো menu white + green/gold only */
+.menu-grid a{background:#fff!important;color:var(--green)!important;border:1px solid var(--line);box-shadow:none}
+.menu-grid a:nth-child(even){color:var(--gold-ink)!important}
+/* radius/shadow hierarchy */
+.tile{border-radius:24px}
+.card,.receipt,.stat{border-radius:18px;box-shadow:none;border:1px solid var(--line)}
+.card.flush{border:1px solid var(--line)}
+.quick a,.quick button,.menu-grid a{border-radius:18px}
+input,select,textarea{border-radius:12px}
+.btn{border-radius:14px}
+.chip{box-shadow:none;border:1px solid var(--line)}
+.chip.on{border-color:var(--deep)}
+.searchbar input{box-shadow:none;border:1px solid var(--line)}
+.bell,.back{box-shadow:none;border:1px solid var(--line)}
+/* motion: one page fade, no stagger; ring/chart keep */
+.wrap{animation:fadeIn .2s ease both}
+.bento .tile,.card,.quick>*,.row,.set-wrap>*,.install-banner,.auth-field,.auth-head h1,.auth-ar,.auth-tag,.auth-main{animation:none}
+.quick a:active,.quick button:active,.menu-grid a:active{transform:scale(.97)}
+/* member rows compact */
+.member-row{padding:8px 0;gap:10px}
+.member-row .ava{width:38px;height:38px}
+.member-row .amt{font-size:var(--fs-sm)}
+/* date picker + optional + amount */
+.datepick{display:flex;gap:5px}
+.datepick select{flex:1;min-width:0;padding:10px 4px;font-size:var(--fs-sm);text-align:center}
+.datepick select:nth-child(3){flex:1.5}
+.opt-small{font-size:11px;font-weight:600;color:#93a198}
+.amt-input{font-weight:800}
+/* settings logout smaller */
+.set-logout{width:auto;height:40px;margin:14px auto 0;padding:0 22px;font-size:var(--fs-sm);border-radius:99px;box-shadow:none}
+/* focus visible */
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(10,110,76,.45);outline-offset:2px}
+/* chart empty + report zero + tabs wrap */
+.bar i.bar-empty{background:#e3e8dd;min-height:5px;border-radius:3px}
+.zero-amt{color:#a9b3a6!important;font-weight:600}
+.chips{flex-wrap:wrap;overflow:visible}
+
+.datepick select{padding:10px 2px;font-size:13px}
+.datepick select:nth-child(2){flex:.85}.datepick select:nth-child(3){flex:1.35}.datepick select:nth-child(4){flex:1.15}
+.set-2col:has(.datepick)>div:first-child{flex:.78}
+.set-2col:has(.datepick)>div:last-child{flex:1.22}
