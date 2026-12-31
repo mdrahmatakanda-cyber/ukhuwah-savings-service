@@ -105,7 +105,7 @@ function onPhotoPicked(target,dataUrl){
 let signupPhoto='',memberFormPhoto='',appEditPhoto='';
 /* মাধ্যম অনুযায়ী বাড়তি ঘর: ব্যাংক হলে ব্যাংকের নাম, বিকাশ/নগদ হলে কোন নম্বর থেকে */
 function methodExtraHtml(prefix,x){x=x||{};
- return `<div id="${prefix}-bankwrap" style="display:${x.method==='bank'?'block':'none'}">${field('ব্যাংকের নাম',inp(prefix+'-bankname',x.bankName||'','placeholder="কোন ব্যাংক থেকে / কোন ব্যাংকে"'))}</div>
+ return `<div id="${prefix}-bankwrap" style="display:${x.method==='bank'?'block':'none'}">${field('ব্যাংকের নাম',inp(prefix+'-bankname',x.bankName||'',''))}</div>
  <div id="${prefix}-fromwrap" style="display:${x.method==='bkash'||x.method==='nagad'?'block':'none'}">${field('কোন নম্বর থেকে পাঠিয়েছেন (ঐচ্ছিক)',inp(prefix+'-fromnumber',x.fromNumber||'','inputmode="tel"'))}</div>`}
 function methodChanged(prefix,method){const b=document.getElementById(prefix+'-bankwrap'),f=document.getElementById(prefix+'-fromwrap');
  if(b)b.style.display=method==='bank'?'block':'none';
@@ -187,7 +187,7 @@ function toast(msg){$('#toast-root').innerHTML=`<div class="toast">${esc(msg)}</
 function openSheet(html){const p=document.getElementById('sync-pill');if(p)p.style.display='none';$('#modal-root').innerHTML=`<div class="overlay" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="grab"></div>${html}</div></div>`}
 function closeSheet(){$('#modal-root').innerHTML='';const p=document.getElementById('sync-pill');if(p&&typeof ONLINE!=='undefined'&&ONLINE&&session)p.style.display='block'}
 function confirmBox(title,body,okLabel,onOk){
- openSheet(`<h3>${esc(title)}</h3><p style="color:#55655a;font-size:14.5px;line-height:1.7">${esc(body)}</p>
+ openSheet(`<h3>${esc(title)}</h3>${body?`<p style="color:#55655a;font-size:14.5px;line-height:1.7">${esc(body)}</p>`:''}
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
  <button class="btn danger" id="cf-ok">${esc(okLabel)}</button></div>`);
  $('#cf-ok').onclick=()=>{closeSheet();onOk()}}
@@ -307,7 +307,7 @@ function viewLock(){
  <h1>${esc(set().orgName)}</h1><div class="ar">${esc(set().arabicName)}</div>
  <p>${first?(pinStep===0?'প্রথমে পিন সেট করুন (৪ সংখ্যা)':'আবার একই পিন দিন'):finger?'ফিঙ্গারপ্রিন্ট দিন অথবা পিন দিন':'পিন দিন'}</p>
  ${finger?`<button class="finger-btn" id="finger-btn" onclick="fingerUnlock()" aria-label="ফিঙ্গারপ্রিন্ট দিয়ে খুলুন">${icon('finger',46)}</button>
- <div class="lock-note">ফিঙ্গারপ্রিন্টে চাপ দিন — ফোনের পিন দিলেও খুলবে</div>`:''}
+`:''}
  ${pin||first?`<div class="pin-dots">${[0,1,2,3].map(i=>`<i class="${pinEntry.length>i?'full':''}"></i>`).join('')}</div>
  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button onclick="pinPress('${n}')">${bn(n)}</button>`).join('')}
  ${ONLINE?'<button class="fn" onclick="logout()">লগআউট</button>':'<span></span>'}
@@ -340,11 +340,9 @@ function pinPress(k){
  viewLock()}
 function securityLockRows(){
  const on=lockEnabled(),f=fingerOn(),p=pinLockOn();
- const note=on?(f&&p?'ফিঙ্গারপ্রিন্ট ও পিন — দুটোতেই খুলবে':f?'ফিঙ্গারপ্রিন্ট বা ফোনের পিনে খুলবে':'পিনে খুলবে')
-  :'চালু করলে ফিঙ্গারপ্রিন্ট ও পিন — দুটোতেই খুলবে। আলাদা পিন সেট করা লাগবে না।';
- return `<div class="switch"><span>সিকিউরিটি লক<br><small class="sec-note">${note}</small></span>
+ return `<div class="switch"><span>সিকিউরিটি লক</span>
   <button class="tgl ${on?'on':''}" onclick="toggleSecurityLock()" aria-label="সিকিউরিটি লক"></button></div>
-  <div class="btnrow"><button class="btn soft" onclick="changePinForm()">${icon('lock',16)} ${set().pin?'অ্যাপের পিন বদলান':'অ্যাপের পিন সেট করুন (ঐচ্ছিক)'}</button></div>`}
+  <div class="btnrow"><button class="btn soft" onclick="changePinForm()">${icon('lock',16)} ${set().pin?'অ্যাপের পিন বদলান':'অ্যাপের পিন সেট করুন'}</button></div>`}
 async function toggleSecurityLock(){
  openSettingsSection='other';const y=window.scrollY;
  if(lockEnabled()){ /* বন্ধ করতে আগে যাচাই */
@@ -433,12 +431,12 @@ function viewHome(){
   <a class="q3" href="#/due">${icon('clock')}বকেয়া</a>
   <a class="q4" href="#/deposits">${icon('receipt')}রসিদ</a></div>
  <div class="sect"><h3>এই মাসে বাকি</h3><a href="#/due">সব দেখুন →</a></div>
- <div class="card flush">${dueMembers.length?dueMembers.slice(0,5).map(dueRow).join(''):emptyState('কারো বাকি নেই, আলহামদুলিল্লাহ')}</div>
+ <div class="card flush">${dueMembers.length?dueMembers.slice(0,5).map(dueRow).join(''):emptyState('কারো বাকি নেই')}</div>
  <div class="sect"><h3>আরো</h3></div>
  <div class="menu-grid">${menu.map(([r,ic,l])=>`<a href="#/${r}" style="position:relative">${icon(ic,23)}${l}${r==='inbox'&&unreadCount()?`<span class="menu-badge">${bn(unreadCount())}</span>`:''}</a>`).join('')}</div>
  ${installPromptEvent&&!isInstalledApp()?`<div class="install-banner"><img src="icon-192.png" alt="">
- <div style="flex:1;font-size:14px;font-weight:600">ফোনে অ্যাপ হিসেবে বসান</div>
- <button class="btn sm gold" onclick="doInstall()">ইনস্টল</button></div>`:''}`);
+ <div style="flex:1;font-size:14px;font-weight:600">অ্যাপ ইন্সটল করুন</div>
+ <button class="btn sm gold" onclick="doInstall()">ইন্সটল করুন</button></div>`:''}`);
  animateDashboard()}
 /* ---------- members ---------- */
 let memberQuery='',memberShow=50;
@@ -519,7 +517,7 @@ function viewProfile(memberId){
   ${viewOnly()&&isOwnProfile?`<a class="btn" href="#/depapp">${icon('plus',17)} জমার আবেদন</a>`:''}
   ${!viewOnly()?`<a class="btn" href="#/collect/${m.id}">${icon('plus',17)} জমা নিন</a>`:''}
   <button class="btn soft" onclick="printPassbook('${m.id}')">${icon('print',17)} বিবরণী ছাপুন</button></div></div>
-  <div class="sect"><h3>পাসবুক — সব জমা</h3></div>
+  <div class="sect"><h3>পাসবুক</h3></div>
   <div class="card flush">${deps.length?deps.slice(0,100).map(x=>`<div class="row">
    <a href="#/receipt/${x.id}" style="flex:1;min-width:0"><div class="nm">${taka(x.amount)}</div>
    <div class="sm ellipsis">রসিদ ${bn(x.receiptNo)} · ${monthLabel(x.forMonth)} · ${esc(methodLabel(x))}</div></a>
@@ -527,11 +525,11 @@ function viewProfile(memberId){
    <button class="iconbtn" onclick="receiptPng('${x.id}','download')" aria-label="রসিদ ছবি ডাউনলোড">${icon('download',17)}</button>
    ${rowActions(`depositForm('${x.id}')`,`askBinDelete('deposit','${x.id}','রসিদ ${bn(x.receiptNo)}')`)}</div>`).join(''):emptyState('কোনো জমা নেই')}</div>`;
  }else if(own){
-  inner+=`<div class="card">${emptyState(isSuper()?'আপনি সুপার অ্যাডমিন। নিজের সদস্য হিসাব থাকলে সেটিংসের ব্যবহারকারী অংশ থেকে যুক্ত করুন, তাহলে শেয়ার ও জমা এখানেই দেখা যাবে।':'আপনার হিসাব এখনো সদস্যের সঙ্গে যুক্ত হয়নি। সুপার অ্যাডমিনকে বলুন।')}</div>`;
+  inner+=`<div class="card">${emptyState('সদস্য হিসাব যুক্ত নেই')}</div>`;
  }
  if(own){
   inner+=`<div class="sect"><h3>নিরাপত্তা</h3></div><div class="card">${securityLockRows()}</div>
-  <div class="btnrow"><a class="btn soft" href="#/inbox">${icon('msg',17)} ইনবক্স${unreadCount()?' ('+bn(unreadCount())+' নতুন)':''}</a>
+  <div class="btnrow"><a class="btn soft" href="#/inbox">${icon('msg',17)} ইনবক্স${unreadCount()?' ('+bn(unreadCount())+')':''}</a>
   <button class="btn soft" onclick="confirmLogout()">${icon('back',17)} লগ আউট</button></div>`;
  }
  $('#app').innerHTML=shell(own?'home':'members',inner)}
@@ -542,8 +540,8 @@ function profileStrip(){
  const roleTxt=isSuper()?'সুপার অ্যাডমিন':profile?.role==='cashier'?'ক্যাশিয়ার':'সদস্য';
  return `<a class="profile-strip" href="#/profile">
   <span class="ps-photo">${photo?`<img src="${photo}" alt="">`:`<span>${esc([...String(name).trim()][0]||'স')}</span>`}</span>
-  <span class="ps-text"><b>${esc(name)}</b><small>${roleTxt}${m?' · সদস্য নং '+bn(m.no)+' · '+bn(m.shares)+' শেয়ার':''}</small></span>
-  <span class="ps-go">প্রোফাইল ›</span></a>`}
+  <span class="ps-text"><b>${esc(name)}</b>${(roleTxt!==name||m)?`<small>${roleTxt!==name?roleTxt:''}${m?(roleTxt!==name?' · ':'')+'সদস্য নং '+bn(m.no)+' · '+bn(m.shares)+' শেয়ার':''}</small>`:''}</span>
+</a>`}
 function printPage(){printCurrent()}
 /* ---------- deposits ---------- */
 function viewCollect(memberId){if(viewOnly()){location.hash='#/depapp';return}
@@ -567,7 +565,7 @@ function viewCollect(memberId){if(viewOnly()){location.hash='#/depapp';return}
  ${field('নোট (ঐচ্ছিক)',inp('cf-note'))}
  <div id="cf-err" class="err"></div>
  <div class="btnrow"><button class="btn" onclick="saveDeposit()">জমা সেভ করুন</button></div>`
- :emptyState('আগে সদস্য যোগ করুন')+`<div class="btnrow"><a class="btn" href="#/members">সদস্য যোগ করুন</a></div>`}
+ :emptyState('কোনো সদস্য নেই')+`<div class="btnrow"><a class="btn" href="#/members">সদস্য যোগ করুন</a></div>`}
  </div>`)}
 function saveDeposit(){
  const memberId=val('cf-member'),amount=num('cf-amount');
@@ -659,7 +657,7 @@ function viewDue(){
   <div class="sm">${bn(d.monthsBehind)} মাস বাকি: ${d.dueMonths.map(x=>monthLabel(x.ym)).join(', ')}${set().lateFeeOn&&set().lateFee?' · বিলম্ব ফি '+taka(d.monthsBehind*+set().lateFee):''}</div></div>
   <div class="actions due-actions"><span class="due-amt">${taka(d.due)}</span>
   ${m.mobile&&!viewOnly()?`<a class="iconbtn wa" target="_blank" href="${waLink(m.mobile,dueReminder(m))}" aria-label="WhatsApp">${icon('msg',17)}</a>`:''}
-  ${viewOnly()?(profile?.member_id===m.id?`<a class="btn sm" href="#/depapp">জমার আবেদন</a>`:''):`<a class="btn sm" href="#/collect/${m.id}">জমা নিন</a>`}</div></div>`).join(''):emptyState('কারো বকেয়া নেই, আলহামদুলিল্লাহ')}</div>`)}
+  ${viewOnly()?(profile?.member_id===m.id?`<a class="btn sm" href="#/depapp">জমার আবেদন</a>`:''):`<a class="btn sm" href="#/collect/${m.id}">জমা নিন</a>`}</div></div>`).join(''):emptyState('কারো বকেয়া নেই')}</div>`)}
 /* ---------- income / expense / service entries ---------- */
 let entryMonth=thisMonth();
 function entryList(type){return S.entries.filter(e=>e.type===type&&(!entryMonth||e.date.slice(0,7)===entryMonth))
@@ -835,7 +833,6 @@ function distributionForm(id){if(viewOnly())return;
  openSheet(`<h3>বণ্টন সম্পাদনা</h3>
  ${field('বণ্টনযোগ্য লাভ (টাকা) *',inp('df2-total',d.total,'inputmode="numeric" type="number" min="1"'))}
  ${field('তারিখ',dateField('df2-date',d.date))}
- <p style="color:var(--muted);font-size:13px;margin-top:10px">সেভ করলে জনসেবার অংশ ও সদস্যদের লাভ আবার হিসাব হবে।</p>
  <div id="df2-err" class="err"></div>
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
  <button class="btn" onclick="updateDistribution('${id}')">সেভ করুন</button></div>
@@ -879,7 +876,6 @@ function viewQard(){
  <div class="bento" style="grid-template-columns:1fr 1fr">
  <div class="tile peach"><div class="lab">বাকি আছে</div><div class="big">${money(out)}</div></div>
  <div class="tile rose"><div class="lab">বাকি করয</div><div class="big">${bn(S.loans.filter(l=>loanOutstanding(l)>0).length)}টি</div></div></div>
- <p style="color:var(--muted);font-size:13px;margin-top:12px">সুদমুক্ত করয। যত নেওয়া হয়েছে ততই ফেরত।</p>
  <div class="card flush">${S.loans.length?[...S.loans].sort((a,b)=>b.date.localeCompare(a.date)).map(l=>{
   const m=memberById(l.memberId),o=loanOutstanding(l);
   return `<div class="row">${avaHtml(m)}
@@ -1098,14 +1094,14 @@ function viewSettings(){
  <div class="set-hero"><div class="set-hero-row">
   <button class="hero-photo" onclick="pickPhoto('admin-photo')" aria-label="নিজের ছবি বদলান">${(profile?.photo||s.adminPhoto)?`<img src="${profile?.photo||s.adminPhoto}" alt="">`:`<img src="icon-192.png" alt="">`}<span class="hero-photo-edit">${icon('edit',12)}</span></button>
   <div class="set-hero-t"><div class="nm">${esc(profile?.name||s.adminName||s.orgName)}</div>
-  <div class="ar">${esc(s.orgName)}</div></div>
+  ${(profile?.name||s.adminName||s.orgName)!==s.orgName?`<div class="ar">${esc(s.orgName)}</div>`:''}</div>
   <span class="set-role">${icon('user',14)} সুপার অ্যাডমিন</span></div>
   <button class="set-logout" onclick="confirmLogout()">${icon('back',17)} সাধারণ লগ আউট</button>
 </div>
  ${sec('org','book','c-green','প্রতিষ্ঠান',`
   ${field('প্রতিষ্ঠানের নাম',inp('st-org',s.orgName))}
   ${field('সুপার অ্যাডমিনের নাম (ঐচ্ছিক)',inp('st-adminname',s.adminName||profile?.name||''))}
-  ${field('সুপার অ্যাডমিনের WhatsApp নম্বর',inp('st-adminwa',s.adminWhatsapp||'','inputmode="tel" placeholder="01XXXXXXXXX"'))}
+  ${field('সুপার অ্যাডমিনের WhatsApp নম্বর',inp('st-adminwa',s.adminWhatsapp||'','inputmode="tel"'))}
   ${field('আরবি নাম',inp('st-arabic',s.arabicName))}
   ${field('উদ্দেশ্য',`<textarea id="st-purpose" rows="4">${esc(s.purpose)}</textarea>`)}`)}
  ${sec('rules','wallet','c-peach','জমার নিয়ম',`
@@ -1116,14 +1112,13 @@ function viewSettings(){
   <div class="switch"><span>বিলম্ব ফি</span><button class="tgl ${s.lateFeeOn?'on':''}" onclick="toggleSetting('lateFeeOn')"></button></div>
   ${s.lateFeeOn?field('মাসপ্রতি বিলম্ব ফি (টাকা)',inp('st-latefee',s.lateFee,'inputmode="numeric" type="number" min="0"')):''}`)}
  ${sec('accounts','phone','c-rose','ক্যাশিয়ার ও হিসাব',`
-  <div class="set-sub">ক্যাশিয়ার <span class="opt">ঐচ্ছিক</span></div>
+  <div class="set-sub">ক্যাশিয়ার</div>
   ${field('নাম',inp('st-cashier',s.cashierName))}
   ${field('মোবাইল',inp('st-cashiernum',s.cashierNumber,'inputmode="tel"'))}
-  ${['bkash','nagad','bank'].map(k=>`<div class="set-sub"><i class="acc-dot" style="background:${accDot[k]}"></i>${METHODS[k]} <span class="opt">ঐচ্ছিক</span></div>
+  ${['bkash','nagad','bank'].map(k=>`<div class="set-sub"><i class="acc-dot" style="background:${accDot[k]}"></i>${METHODS[k]}</div>
   ${field('হিসাবের নাম',inp('st-acc-'+k+'-name',s.accounts[k].name))}
   ${field('নম্বর',inp('st-acc-'+k+'-number',s.accounts[k].number))}`).join('')}`)}
  ${sec('signature','edit','c-amber','সুপার অ্যাডমিনের স্বাক্ষর',`
-  <div class="sm" style="margin-bottom:10px">রসিদ ও ছাপানো রিপোর্টে এই স্বাক্ষর বসবে। আঙুল দিয়ে আঁকুন, অথবা স্বাক্ষরের ছবি তুলে দিন।</div>
   ${s.signature?`<div class="sign-prev"><img src="${s.signature}" alt=""></div>
   <div class="btnrow"><button class="btn soft" onclick="signaturePad()">আবার আঁকুন</button>
   <button class="btn soft" onclick="pickPhoto('signature')">ছবি দিন</button>
@@ -1145,11 +1140,9 @@ function viewSettings(){
  <section class="card set-card set-acc danger-card ${openSettingsSection==='danger'?'open':''}" data-set-section="danger">
   <button type="button" class="set-head set-acc-head" aria-expanded="${openSettingsSection==='danger'}" aria-controls="set-body-danger" onclick="toggleSettingsSection(this)"><span class="set-ic c-rose">${icon('trash',20)}</span><h3>বিপদজনক</h3><span class="set-chev" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>
   <div class="set-acc-body" id="set-body-danger" aria-hidden="${openSettingsSection!=='danger'}" ${openSettingsSection==='danger'?'':'inert'}><div class="set-acc-inner">
-  <div class="danger-opt"><div class="danger-t"><b>শুধু তথ্য মুছুন</b>
-   <span>সদস্য, জমা, হিসাব—সব তথ্য মুছে যাবে। মালিকের লগইন হিসাব ঠিক থাকবে।</span></div>
+  <div class="danger-opt">
    <button class="btn danger" onclick="clearAllData()">শুধু তথ্য মুছুন</button></div>
-  <div class="danger-opt"><div class="danger-t"><b>সব তথ্য ও মালিকের হিসাব মুছে লগ আউট</b>
-   <span>সব তথ্যের সঙ্গে মালিকের লগইন হিসাবও মুছে যাবে। তারপর অন্য ইমেইল দিয়ে নতুন করে হিসাব তৈরি করা যাবে।</span></div>
+  <div class="danger-opt">
    <button class="btn danger-solid" onclick="wipeAllForm()">সবকিছু ডিলিট করে বের হয়ে যান</button></div>
   </div></div>
  </section>
@@ -1234,7 +1227,6 @@ async function doClearAll(){if(val('clear-confirm')!=='মুছুন'){toast('
   if(ONLINE)loadRemote().then(ok=>{if(ok)render()})}}
 function confirmLogout(){
  openSheet(`<h3>সাধারণ লগ আউট করবেন?</h3>
- <p style="color:#55655a;font-size:14.5px;line-height:1.75">হিসাব ও সব তথ্য ঠিক থাকবে। পরে একই ইমেইল-পাসওয়ার্ড দিয়ে আবার লগইন করা যাবে।</p>
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
  <button class="btn" onclick="closeSheet();logout()">লগ আউট</button></div>`)}
 /* সব তথ্য + মালিকের হিসাব মুছে লগ আউট (শুধু অ্যাডমিন) */
@@ -1242,7 +1234,6 @@ function wipeAllForm(){
  if(!isAdmin()){toast('শুধু সুপার অ্যাডমিন পারবেন');return}
  openSheet(`<h3>সব তথ্য ও মালিকের হিসাব মুছবেন?</h3>
  <p style="color:#55655a;font-size:14.5px;line-height:1.75">সদস্য, জমা, হিসাব, সেটিংস—<b>সব তথ্য</b> এবং <b>মালিকের লগইন হিসাবসহ সবার হিসাব</b> সম্পূর্ণ মুছে যাবে। আর ফিরিয়ে আনা যাবে না।</p>
- <p style="color:#55655a;font-size:14.5px;line-height:1.75;margin-top:8px">মোছার পর লগ আউট হয়ে যাবেন। তখন <b>অন্য ইমেইল দিয়ে নতুন করে হিসাব</b> তৈরি করা যাবে, আর প্রথম হিসাবটাই হবে সুপার অ্যাডমিন।</p>
  <p style="color:var(--rose-ink);font-size:14px;line-height:1.7;margin-top:8px">দরকার হলে আগে ব্যাকআপ ডাউনলোড করে রাখুন। নিশ্চিত হতে নিচে <b>মুছুন</b> লিখুন।</p>
  ${field('নিশ্চিত করতে লিখুন',inp('wipe-confirm'))}
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
@@ -1328,7 +1319,7 @@ function viewInbox(){
  const list=myMessages().filter(m=>!(isAdmin()&&(m.type==='application'||m.type==='depapp')));
  const pa=isAdmin()?pendingApps():[], pd=isAdmin()?pendingDepApps():[];
  $('#app').innerHTML=shell('home',`
- ${pageHead('ইনবক্স'+(unreadCount()?' ('+bn(unreadCount())+' নতুন)':''))}
+ ${pageHead('ইনবক্স'+(unreadCount()?' ('+bn(unreadCount())+')':''))}
  ${pa.length?`<div class="sect"><h3>সদস্য আবেদন (${bn(pa.length)})</h3></div>
  <div class="card flush">${pa.map(appRowHtml).join('')}</div>`:''}
  ${pd.length?`<div class="sect"><h3>জমার আবেদন (${bn(pd.length)})</h3></div>
@@ -1375,7 +1366,7 @@ const pendingDepApps=()=>S.depApps.filter(a=>a.status==='pending');
 
 /* সদস্য আবেদন: সুপার অ্যাডমিন দেখে এডিট/অনুমোদন/বাতিল */
 function commentBoxHtml(id){return field('মন্তব্য / মেসেজ (ঐচ্ছিক)',
- `<textarea id="${id}" rows="2" placeholder="আবেদনকারীকে কিছু বলতে চাইলে লিখুন"></textarea>`)}
+ `<textarea id="${id}" rows="2"></textarea>`)}
 async function sendComment(toUserId,mobile,name,commentId){
  const text=val(commentId);
  if(!text){toast('আগে মন্তব্য লিখুন');return false}
@@ -1393,7 +1384,7 @@ function applicationDetail(appId){
  ${field('নাম *',inp('ae-name',a.name))}
  <div class="set-2col"><div>${field('মোবাইল',inp('ae-mobile',a.mobile||'','inputmode="tel"'))}</div>
  <div>${field('শেয়ার সংখ্যা *',inp('ae-shares',a.shares||1,'inputmode="numeric" type="number" min="1"'))}</div></div>
- ${field('ঠিকানা',inp('ae-address',a.address||'','placeholder="ঠিকানা"'))}
+ ${field('ঠিকানা',inp('ae-address',a.address||'',''))}
  <div class="sumrow"><span>ইমেইল</span><b>${esc(a.email||'—')}</b></div>
  <div class="sumrow"><span>আবেদনের তারিখ</span><b>${dateLabel(a.date)||'—'}</b></div>
  <div class="sumrow"><span>অবস্থা</span><b>${a.status==='pending'?'বিবেচনাধীন':a.status==='approved'?'অনুমোদিত':'বাতিল'}</b></div>
@@ -1477,7 +1468,7 @@ function viewDepApp(){
   ${field('নোট (ঐচ্ছিক)',inp('da-note'))}
   <div id="da-err" class="err"></div>
   <div class="btnrow"><button class="btn" onclick="submitDepApp()">আবেদন পাঠান</button></div></div>`
- :`<div class="card">${emptyState('আপনার হিসাব সদস্যের সঙ্গে যুক্ত হয়নি। সুপার অ্যাডমিনকে বলুন।')}</div>`}
+ :`<div class="card">${emptyState('সদস্য হিসাব যুক্ত নেই')}</div>`}
  <div class="sect"><h3>আমার আবেদন</h3></div>
  <div class="card flush">${mine.length?mine.map(a=>`<div class="row">
   <div style="flex:1;min-width:0"><div class="nm">${taka(a.amount)}</div>
@@ -1520,7 +1511,7 @@ function depAppDetail(depAppId){
  <div id="de-err" class="err"></div>
  <div class="sheet-actions">
   ${a.status==='pending'?`<div class="btnrow"><button type="button" class="btn danger" onclick="rejectDepApp('${a.id}')">বাতিল</button>
-  <button type="button" class="btn" onclick="approveDepApp('${a.id}')">অনুমোদন — জমা করুন</button></div>`:''}
+  <button type="button" class="btn" onclick="approveDepApp('${a.id}')">অনুমোদন</button></div>`:''}
   <div class="btnrow"><button type="button" class="btn soft" onclick="sendDepComment('${a.id}')">${icon('msg',16)} মেসেজ পাঠান</button>
   ${(m&&m.mobile)?`<button type="button" class="btn soft" onclick="waDepComment('${a.id}')">${icon('wa',16)} WhatsApp</button>`:''}
   <button type="button" class="btn soft" onclick="closeSheet();render()">বন্ধ</button></div>
@@ -1586,7 +1577,6 @@ function clearSignature(){confirmBox('স্বাক্ষর মুছবে�
  S.settings.signature='';save();openSettingsSection='signature';toast('স্বাক্ষর মোছা হয়েছে');render()})}
 function signaturePad(){
  openSheet(`<h3>স্বাক্ষর আঁকুন</h3>
- <p class="sm" style="margin-bottom:10px">নিচের সাদা জায়গায় আঙুল দিয়ে স্বাক্ষর করুন।</p>
  <canvas id="sign-pad" width="640" height="300" class="sign-pad"></canvas>
  <div class="btnrow"><button class="btn soft" onclick="clearSignPad()">মুছে আবার</button>
  <button class="btn soft" onclick="closeSheet()">বাতিল</button>
@@ -1613,7 +1603,7 @@ function viewOwnSettings(){
  <div class="set-hero"><div class="set-hero-row">
   <button class="hero-photo" onclick="pickPhoto('own-photo')" aria-label="নিজের ছবি বদলান">${profile?.photo?`<img src="${profile.photo}" alt="">`:`<img src="icon-192.png" alt="">`}<span class="hero-photo-edit">${icon('edit',12)}</span></button>
   <div class="set-hero-t"><div class="nm">${esc(profile?.name||roleTxt)}</div>
-  <div class="ar">${esc(set().orgName)}</div></div>
+  ${(profile?.name||roleTxt)!==set().orgName?`<div class="ar">${esc(set().orgName)}</div>`:''}</div>
   <span class="set-role">${icon('user',14)} ${roleTxt}</span></div>
   <button class="set-logout" onclick="confirmLogout()">${icon('back',17)} সাধারণ লগ আউট</button></div>
  <div class="card"><div class="sect" style="margin-top:0"><h3>আমার হিসাব</h3></div>
@@ -1841,7 +1831,7 @@ function printDoc(title,bodyHtml){
  <div class="pr-title">${esc(title)}</div>
  ${bodyHtml}
  <div class="pr-foot">
- <div class="pr-dua">জাযাকাল্লাহু খাইরান।<br>সঞ্চয় • বিনিয়োগ • জনসেবা</div>
+ <div class="pr-dua">জাযাকাল্লাহু খাইরান।</div>
  <div class="pr-sign">${s.signature?`<img src="${s.signature}" alt="">`:''}
  <div class="pr-sign-line"></div><div>সুপার অ্যাডমিনের স্বাক্ষর</div></div>
  </div></div>`;
@@ -2052,7 +2042,7 @@ function setSyncStatus(st){
  if(!el){el=document.createElement('button');el.id='sync-pill';el.className='no-print';
   el.style.cssText='position:fixed;bottom:104px;right:16px;z-index:70;transition:all .3s ease;font-size:11px;font-weight:700;padding:5px 12px;border-radius:99px;box-shadow:0 4px 12px rgba(0,0,0,.15)';
   el.title='আবার লোড করুন';el.onclick=async()=>{await loadRemote();render()};document.body.appendChild(el)}
- const map={online:['অনলাইন','#dff2e9','var(--green)'],offline:['অফলাইন — সংরক্ষিত তথ্য','#fde3e7','var(--rose-ink)'],syncing:['সিঙ্ক হচ্ছে…','#fdf0d7','#9a7422']};
+ const map={online:['অনলাইন','#dff2e9','var(--green)'],offline:['অফলাইন','#fde3e7','var(--rose-ink)'],syncing:['সিঙ্ক হচ্ছে…','#fdf0d7','#9a7422']};
  const[label,bg,fg]=map[st]||map.online;el.textContent=label;el.style.background=bg;el.style.color=fg;
  el.style.display=ONLINE&&session?'block':'none'}
 window.addEventListener('online',()=>{setSyncStatus('online');if(pendingSync)scheduleSync();else loadRemote().then(()=>render())});
@@ -2070,15 +2060,13 @@ function viewLogin(mode='login'){
    <div class="auth-logo"><img src="icon-512.png" alt=""></div>
    <h1>${esc(set().orgName)}</h1>
    <div class="auth-ar">${esc(set().arabicName)}</div>
-   <div class="auth-tag"><span>সঞ্চয়</span><i></i><span>বিনিয়োগ</span><i></i><span>জনসেবা</span></div>
   </div>
   <form class="auth-card" onsubmit="event.preventDefault();${mode==='forgot'?'doForgot()':'doReset()'}">
    <h2>${mode==='forgot'?'পাসওয়ার্ড ভুলে গেছেন?':'নতুন পাসওয়ার্ড বসান'}</h2>
    ${mode==='forgot'
-     ?`<p class="auth-note">হিসাব খোলার সময় যে ইমেইল দিয়েছিলেন, সেটা লিখুন। ওই ইমেইলে নতুন পাসওয়ার্ড বসানোর লিংক যাবে।</p>`
-       +af('ইমেইল','mail',inp('au-email','','type="email" autocomplete="email" placeholder="name@example.com"'))
-     :af('নতুন পাসওয়ার্ড','lock',inp('au-pass','','type="password" autocomplete="new-password" placeholder="••••••••"'))
-       +af('আবার নতুন পাসওয়ার্ড','lock',inp('au-pass2','','type="password" autocomplete="new-password" placeholder="••••••••"'))}
+     ?af('ইমেইল','mail',inp('au-email','','type="email" autocomplete="email"'))
+     :af('নতুন পাসওয়ার্ড','lock',inp('au-pass','','type="password" autocomplete="new-password"'))
+       +af('আবার নতুন পাসওয়ার্ড','lock',inp('au-pass2','','type="password" autocomplete="new-password"'))}
    <div id="au-err" class="auth-err"></div>
    <button type="submit" id="au-btn" class="auth-main">${mode==='forgot'?'লিংক পাঠান':'পাসওয়ার্ড বসান'}</button>
    <button type="button" class="auth-alt" onclick="recoveryTokens=null;viewLogin('login')">লগইনে ফিরে যান</button>
@@ -2090,24 +2078,22 @@ function viewLogin(mode='login'){
   <div class="auth-logo"><img src="icon-512.png" alt=""></div>
   <h1>${esc(set().orgName)}</h1>
   <div class="auth-ar">${esc(set().arabicName)}</div>
-  <div class="auth-tag"><span>সঞ্চয়</span><i></i><span>বিনিয়োগ</span><i></i><span>জনসেবা</span></div>
  </div>
  <form class="auth-card" onsubmit="event.preventDefault();doAuth('${mode}')">
   <h2>${mode==='signup'?'সদস্য আবেদন':'লগইন করুন'}</h2>
   ${mode==='signup'?`<div class="photo-pick"><div class="photo-prev" id="au-photo-prev">${signupPhoto?`<img src="${signupPhoto}" alt="">`:icon('user',30)}</div>
   <button type="button" class="btn soft sm" onclick="pickPhoto('signup')">নিজের ছবি দিন</button></div>
-  <p class="auth-note">আবেদন সুপার অ্যাডমিন অনুমোদন করলে সদস্য হতে পারবেন।</p>`
-  +af('নাম *','user',inp('au-name','','autocomplete="name" placeholder="আপনার নাম"'))
-  +af('মোবাইল','phone',inp('au-mobile','','inputmode="tel" placeholder="01XXXXXXXXX"'))
+  `+af('নাম *','user',inp('au-name','','autocomplete="name"'))
+  +af('মোবাইল','phone',inp('au-mobile','','inputmode="tel"'))
   +af('শেয়ার সংখ্যা','wallet',inp('au-shares','১','inputmode="numeric"'))
-  +af('ঠিকানা','home',inp('au-address','','placeholder="গ্রাম / মহল্লা, উপজেলা, জেলা"')):''}
-  ${af('ইমেইল','mail',inp('au-email','','type="email" autocomplete="email" placeholder="name@example.com"'))}
-  ${af('পাসওয়ার্ড','lock',inp('au-pass','','type="password" autocomplete="'+(mode==='signup'?'new-password':'current-password')+'" placeholder="••••••••"'))}
+  +af('ঠিকানা','home',inp('au-address','','')):''}
+  ${af('ইমেইল','mail',inp('au-email','','type="email" autocomplete="email"'))}
+  ${af('পাসওয়ার্ড','lock',inp('au-pass','','type="password" autocomplete="'+(mode==='signup'?'new-password':'current-password')+'"'))}
   ${mode==='login'?'<button type="button" class="auth-forgot" onclick="viewLogin(\'forgot\')">পাসওয়ার্ড ভুলে গেছেন?</button>':''}
   <div id="au-err" class="auth-err"></div>
   <button type="submit" id="au-btn" class="auth-main">${mode==='signup'?'আবেদন পাঠান':'লগইন'}</button>
   <div class="auth-or"><span>অথবা</span></div>
-  <button type="button" class="auth-alt" onclick="viewLogin('${mode==='signup'?'login':'signup'}')">${mode==='signup'?'আগে থেকে হিসাব আছে? লগইন':'নতুন সদস্য আবেদন'}</button>
+  <button type="button" class="auth-alt" onclick="viewLogin('${mode==='signup'?'login':'signup'}')">${mode==='signup'?'লগইন':'নতুন সদস্য আবেদন'}</button>
   <a class="auth-purpose" href="#/purpose-public">${icon('book',17)}আমাদের উদ্দেশ্য</a>
   ${installButtonHtml()}
  </form>
@@ -2248,7 +2234,7 @@ async function createUser(){
    body:JSON.stringify({id:newId,email,name,role,status:'approved',member_id:memberId})});
   if(!r.ok)throw new Error('প্রোফাইল সেভ হয়নি');
   openSheet(`<h3>হিসাব তৈরি হয়েছে</h3>
-  <p style="color:#55655a;font-size:14.5px;line-height:1.8">এই তথ্য তাকে পাঠিয়ে দিন। পাসওয়ার্ড আর দেখানো হবে না।</p>
+  <p style="color:#55655a;font-size:14.5px;line-height:1.8">পাসওয়ার্ড আর দেখানো হবে না।</p>
   <div class="card" style="margin-top:12px">
   <div class="sumrow"><span>ইমেইল</span><b>${esc(email)}</b></div>
   <div class="sumrow"><span>পাসওয়ার্ড</span><b>${esc(password)}</b></div></div>
@@ -2290,10 +2276,7 @@ function viewPending(){
    <i class="pend-line"></i>
    ${step('','সদস্য','users')}
   </div>
-  <p class="pend-note">${rej
-   ?'দুঃখিত, আপনার আবেদনটি অনুমোদন করা যায়নি। সুপার অ্যাডমিনের সঙ্গে যোগাযোগ করুন।'
-   :'অনুমোদন হলেই এই ইমেইল-পাসওয়ার্ড দিয়ে ঢুকে সব দেখতে পারবেন ইনশাআল্লাহ।'}</p>
-  <a class="pend-wa" href="${waLink(waNum,waText)}" target="_blank" rel="noopener">${icon('wa',22)} সুপার অ্যাডমিনের সঙ্গে WhatsApp-এ যোগাযোগ</a>
+  <a class="pend-wa" href="${waLink(waNum,waText)}" target="_blank" rel="noopener">${icon('wa',22)} WhatsApp-এ যোগাযোগ</a>
   <div class="btnrow pend-btns"><button class="btn soft" onclick="refreshPending()">${icon('clock',16)} আবার দেখুন</button>
   <a class="btn soft" href="#/purpose-public">${icon('book',16)} আমাদের উদ্দেশ্য</a></div>
   ${installButtonHtml()}
@@ -2375,15 +2358,15 @@ function installHelpSheet(){
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
  openSheet(`<div class="install-help">
   <img src="icon-192.png" alt="">
-  <h3>ফোনে অ্যাপ বসান</h3>
+  <h3>অ্যাপ ইন্সটল করুন</h3>
   ${ios?`<ol>
    <li>নিচের <b>Share</b> (ভাগ করুন) বাটনে চাপ দিন</li>
    <li><b>Add to Home Screen</b> বেছে নিন</li>
-   <li><b>Add</b> চাপলেই হোমস্ক্রিনে <b>Ukhuwah</b> অ্যাপ বসবে</li></ol>`
+   <li><b>Add</b> চাপুন</li></ol>`
   :`<ol>
    <li>ব্রাউজারের উপরের <b>⋮</b> মেনুতে চাপ দিন</li>
    <li><b>Install app</b> অথবা <b>Add to Home screen</b> বেছে নিন</li>
-   <li><b>Install / Add</b> চাপলেই হোমস্ক্রিনে <b>Ukhuwah</b> অ্যাপ বসবে</li></ol>`}
+   <li><b>Install / Add</b> চাপুন</li></ol>`}
   <div class="btnrow"><button class="btn" onclick="closeSheet()">বুঝেছি</button></div>
  </div>`)}
 function animateDashboard(){
