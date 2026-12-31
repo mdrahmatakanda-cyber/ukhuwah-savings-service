@@ -127,7 +127,7 @@ if(!S.settings)S=defaultState();
 {const d=defaultState();S.settings={...d.settings,...S.settings,accounts:{...d.settings.accounts,...(S.settings.accounts||{})}};
 ['members','deposits','entries','investments','invTx','distributions','profitLedger','loans','notices','bin','applications','depApps','messages'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
 S.heads={...d.heads,...(S.heads||{})};S.counters={...d.counters,...(S.counters||{})}}
-function save(forceAll){localStorage.setItem(KEY,JSON.stringify(S));
+function save(forceAll){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){try{toast('ফোনে জায়গা কম — তথ্য সার্ভারে পাঠানো হচ্ছে')}catch(_){}}
  /* forceAll হলেও আগের snapshot মুছা যাবে না — নইলে কোন রেকর্ড মুছেছে তা বোঝা যায় না,
     সার্ভারে DELETE-ই যেত না আর পুরনো তথ্য আবার ফিরে আসত */
  if(typeof scheduleSync==='function')scheduleSync()}
@@ -184,8 +184,8 @@ function friendlyError(e,fallback){
  if(/failed to fetch|network|load failed/i.test(m))return 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। সংযোগ দেখে আবার চেষ্টা করুন';
  return fallback||'সমস্যা হয়েছে। আবার চেষ্টা করুন'}
 function toast(msg){$('#toast-root').innerHTML=`<div class="toast">${esc(msg)}</div>`;setTimeout(()=>$('#toast-root').innerHTML='',2600)}
-function openSheet(html){$('#modal-root').innerHTML=`<div class="overlay" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="grab"></div>${html}</div></div>`}
-function closeSheet(){$('#modal-root').innerHTML=''}
+function openSheet(html){const p=document.getElementById('sync-pill');if(p)p.style.display='none';$('#modal-root').innerHTML=`<div class="overlay" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="grab"></div>${html}</div></div>`}
+function closeSheet(){$('#modal-root').innerHTML='';const p=document.getElementById('sync-pill');if(p&&typeof ONLINE!=='undefined'&&ONLINE&&session)p.style.display='block'}
 function confirmBox(title,body,okLabel,onOk){
  openSheet(`<h3>${esc(title)}</h3><p style="color:#55655a;font-size:14.5px;line-height:1.7">${esc(body)}</p>
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
@@ -435,7 +435,7 @@ function viewHome(){
  <div class="sect"><h3>এই মাসে বাকি</h3><a href="#/due">সব দেখুন →</a></div>
  <div class="card flush">${dueMembers.length?dueMembers.slice(0,5).map(dueRow).join(''):emptyState('কারো বাকি নেই, আলহামদুলিল্লাহ')}</div>
  <div class="sect"><h3>আরো</h3></div>
- <div class="menu-grid">${menu.map(([r,ic,l])=>`<a href="#/${r}">${icon(ic,23)}${l}</a>`).join('')}</div>
+ <div class="menu-grid">${menu.map(([r,ic,l])=>`<a href="#/${r}" style="position:relative">${icon(ic,23)}${l}${r==='inbox'&&unreadCount()?`<span class="menu-badge">${bn(unreadCount())}</span>`:''}</a>`).join('')}</div>
  ${installPromptEvent?`<div class="install-banner"><img src="icon-192.png" alt="">
  <div style="flex:1;font-size:14px;font-weight:600">ফোনে অ্যাপ হিসেবে বসান</div>
  <button class="btn sm gold" onclick="doInstall()">ইনস্টল</button></div>`:''}`);
@@ -1307,28 +1307,59 @@ function markRead(id){const m=S.messages.find(x=>x.id===id);if(!m)return;
  if(!(m.readBy||[]).includes(myUid())){m.readBy=[...(m.readBy||[]),myUid()];save()}}
 const MSG_ICON={application:'user',approved:'user',rejected:'user',depapp:'wallet',deposit:'receipt',
  notice:'bell',meeting:'users',profit:'chart',info:'msg'};
+function appRowHtml(a){
+ const un=S.messages.some(m=>m.type==='application'&&m.applicationId===a.id&&!(m.readBy||[]).includes(myUid()));
+ return `<button type="button" class="row inbox-row app-row ${un?'unread':''}" onclick="applicationDetail('${a.id}')">
+  ${a.photo?`<span class="ava" style="padding:0;overflow:hidden"><img src="${a.photo}" alt="" style="width:100%;height:100%;object-fit:cover"></span>`:`<span class="ava" style="background:#dff2e9;color:var(--green)">${icon('user',19)}</span>`}
+  <span style="flex:1;min-width:0;text-align:left">
+   <span class="nm ellipsis" style="display:block">${esc(a.name||'আবেদনকারী')}</span>
+   <span class="sm ellipsis" style="display:block">${esc(a.address||'—')}${a.mobile?' · '+bn(a.mobile):''}</span></span>
+  <span class="amt"><span class="badge warn">আবেদন</span>${un?'<span class="unread-dot"></span>':''}</span></button>`}
+function depAppRowHtml(a){
+ const m=memberById(a.memberId);
+ const un=S.messages.some(x=>x.type==='depapp'&&x.depAppId===a.id&&!(x.readBy||[]).includes(myUid()));
+ return `<button type="button" class="row inbox-row app-row ${un?'unread':''}" onclick="depAppDetail('${a.id}')">
+  ${avaHtml(m)}
+  <span style="flex:1;min-width:0;text-align:left">
+   <span class="nm ellipsis" style="display:block">${esc(m?m.name:(a.name||'সদস্য'))}</span>
+   <span class="sm ellipsis" style="display:block">${esc((m&&m.address)||'—')}${(m&&m.mobile)?' · '+bn(m.mobile):''}</span></span>
+  <span class="amt"><b>${taka(a.amount)}</b><br><span class="badge warn">জমার আবেদন</span>${un?'<span class="unread-dot"></span>':''}</span></button>`}
 function viewInbox(){
- const list=myMessages();
+ const list=myMessages().filter(m=>!(isAdmin()&&(m.type==='application'||m.type==='depapp')));
+ const pa=isAdmin()?pendingApps():[], pd=isAdmin()?pendingDepApps():[];
  $('#app').innerHTML=shell('home',`
- ${pageHead('ইনবক্স')}
- ${isAdmin()&&pendingApps().length?`<div class="card inbox-alert">${icon('user',20)}<div style="flex:1"><b>${bn(pendingApps().length)}টি সদস্য আবেদন</b><div class="sm">দেখে অনুমোদন করুন</div></div></div>`:''}
- ${isAdmin()&&pendingDepApps().length?`<div class="card inbox-alert">${icon('wallet',20)}<div style="flex:1"><b>${bn(pendingDepApps().length)}টি জমার আবেদন</b><div class="sm">দেখে অনুমোদন করুন</div></div></div>`:''}
+ ${pageHead('ইনবক্স'+(unreadCount()?' ('+bn(unreadCount())+' নতুন)':''))}
+ ${pa.length?`<div class="sect"><h3>সদস্য আবেদন (${bn(pa.length)})</h3></div>
+ <div class="card flush">${pa.map(appRowHtml).join('')}</div>`:''}
+ ${pd.length?`<div class="sect"><h3>জমার আবেদন (${bn(pd.length)})</h3></div>
+ <div class="card flush">${pd.map(depAppRowHtml).join('')}</div>`:''}
+ ${(pa.length||pd.length)&&list.length?`<div class="sect"><h3>মেসেজ</h3></div>`:''}
  <div class="card flush">${list.length?list.slice(0,100).map(m=>{
   const un=!(m.readBy||[]).includes(myUid());
-  return `<button class="row inbox-row ${un?'unread':''}" onclick="openMessage('${m.id}')">
+  return `<button type="button" class="row inbox-row ${un?'unread':''}" onclick="openMessage('${m.id}')">
   <span class="ava" style="${un?'background:#dff2e9;color:var(--green)':'background:#f0ede2;color:#8a7a4a'}">${icon(MSG_ICON[m.type]||'msg',19)}</span>
   <span style="flex:1;min-width:0;text-align:left"><span class="nm">${esc(m.title)}</span>
   <span class="sm ellipsis" style="display:block">${esc(m.body||'')}</span></span>
   <span class="amt"><span class="sm nowrap">${dateLabel(m.date)}</span>${un?'<span class="unread-dot"></span>':''}</span></button>`}).join('')
-  :emptyState('ইনবক্স খালি')}</div>`)}
+  :(pa.length||pd.length?'':emptyState('ইনবক্স খালি'))}</div>`)}
+function markRelatedRead(type,key,val2){
+ S.messages.forEach(m=>{if(m.type===type&&m[key]===val2&&!(m.readBy||[]).includes(myUid()))
+  m.readBy=[...(m.readBy||[]),myUid()]});save()}
 function openMessage(id){
- const m=S.messages.find(x=>x.id===id);if(!m)return;markRead(id);
- if(m.type==='application'&&m.applicationId&&isAdmin()){applicationDetail(m.applicationId);return}
- if(m.type==='depapp'&&m.depAppId&&isAdmin()){depAppDetail(m.depAppId);return}
+ try{
+ const m=S.messages.find(x=>x.id===id);if(!m){toast('মেসেজ পাওয়া যায়নি');render();return}markRead(id);
+ if(m.type==='application'&&isAdmin()){
+   const a=S.applications.find(x=>x.id===m.applicationId)||pendingApps()[0];
+   if(a){applicationDetail(a.id);return}
+   toast('আবেদনটি পাওয়া যায়নি — আবার লোড করুন');render();return}
+ if(m.type==='depapp'&&isAdmin()){
+   const a=S.depApps.find(x=>x.id===m.depAppId)||pendingDepApps()[0];
+   if(a){depAppDetail(a.id);return}
+   toast('জমার আবেদনটি পাওয়া যায়নি — আবার লোড করুন');render();return}
  let action='';
  if(m.depositId&&S.deposits.find(d=>d.id===m.depositId))
   action=`<div class="btnrow"><a class="btn" href="#/receipt/${m.depositId}" onclick="closeSheet()">রসিদ দেখুন</a>
-  <button class="btn soft" onclick="receiptPng('${m.depositId}','share')">WhatsApp-এ পাঠান</button></div>`;
+  <button type="button" class="btn soft" onclick="receiptPng('${m.depositId}','share')">WhatsApp-এ পাঠান</button></div>`;
  else if(m.type==='notice'||m.type==='meeting')
   action=`<div class="btnrow"><a class="btn" href="#/notices" onclick="closeSheet()">নোটিশ দেখুন</a></div>`;
  else if(m.type==='approved')
@@ -1337,13 +1368,24 @@ function openMessage(id){
  <div class="sm" style="margin-bottom:8px">${dateLabel(m.date)}</div>
  <p style="color:#44544a;font-size:15px;line-height:1.8;white-space:pre-wrap">${esc(m.body||'')}</p>
  ${action}
- <div class="btnrow"><button class="btn soft" onclick="closeSheet();render()">বন্ধ করুন</button></div>`)}
+ <div class="btnrow"><button type="button" class="btn soft" onclick="closeSheet();render()">বন্ধ করুন</button></div>`)
+ }catch(e){toast('খোলা যায়নি। '+friendlyError(e,'আবার চেষ্টা করুন'))}}
 const pendingApps=()=>S.applications.filter(a=>a.status==='pending');
 const pendingDepApps=()=>S.depApps.filter(a=>a.status==='pending');
 
 /* সদস্য আবেদন: সুপার অ্যাডমিন দেখে এডিট/অনুমোদন/বাতিল */
+function commentBoxHtml(id){return field('মন্তব্য / মেসেজ (ঐচ্ছিক)',
+ `<textarea id="${id}" rows="2" placeholder="আবেদনকারীকে কিছু বলতে চাইলে লিখুন"></textarea>`)}
+async function sendComment(toUserId,mobile,name,commentId){
+ const text=val(commentId);
+ if(!text){toast('আগে মন্তব্য লিখুন');return false}
+ pushMessage(toUserId,'info','সুপার অ্যাডমিনের মেসেজ',text,{});
+ save();toast('মেসেজ পাঠানো হয়েছে');return text}
 function applicationDetail(appId){
- const a=S.applications.find(x=>x.id===appId);if(!a){toast('আবেদন পাওয়া যায়নি');return}
+ try{
+ const a=S.applications.find(x=>x.id===appId);
+ if(!a){toast('আবেদন পাওয়া যায়নি — আবার লোড করুন');return}
+ markRelatedRead('application','applicationId',a.id);
  appEditPhoto=a.photo||'';
  openSheet(`<h3>সদস্য আবেদন</h3>
  <div class="photo-pick"><div class="photo-prev" id="ae-photo-prev">${a.photo?`<img src="${a.photo}" alt="">`:icon('user',30)}</div>
@@ -1351,40 +1393,71 @@ function applicationDetail(appId){
  ${field('নাম *',inp('ae-name',a.name))}
  <div class="set-2col"><div>${field('মোবাইল',inp('ae-mobile',a.mobile||'','inputmode="tel"'))}</div>
  <div>${field('শেয়ার সংখ্যা *',inp('ae-shares',a.shares||1,'inputmode="numeric" type="number" min="1"'))}</div></div>
- <div class="sumrow"><span>ইমেইল</span><b>${esc(a.email||'')}</b></div>
- <div class="sumrow"><span>আবেদনের তারিখ</span><b>${dateLabel(a.date)}</b></div>
+ ${field('ঠিকানা',inp('ae-address',a.address||'','placeholder="ঠিকানা"'))}
+ <div class="sumrow"><span>ইমেইল</span><b>${esc(a.email||'—')}</b></div>
+ <div class="sumrow"><span>আবেদনের তারিখ</span><b>${dateLabel(a.date)||'—'}</b></div>
  <div class="sumrow"><span>অবস্থা</span><b>${a.status==='pending'?'বিবেচনাধীন':a.status==='approved'?'অনুমোদিত':'বাতিল'}</b></div>
+ ${commentBoxHtml('ae-comment')}
  <div id="ae-err" class="err"></div>
- ${a.status==='pending'?`<div class="btnrow"><button class="btn danger" onclick="rejectApplication('${a.id}')">বাতিল করুন</button>
- <button class="btn" onclick="approveApplication('${a.id}')">অনুমোদন করুন</button></div>`
- :`<div class="btnrow"><button class="btn soft" onclick="closeSheet()">বন্ধ করুন</button></div>`}`)}
+ <div class="sheet-actions">
+  ${a.status==='pending'?`<div class="btnrow"><button type="button" class="btn danger" onclick="rejectApplication('${a.id}')">বাতিল</button>
+  <button type="button" class="btn" onclick="approveApplication('${a.id}')">অনুমোদন</button></div>`
+  :a.status==='approved'?`<div class="btnrow"><button type="button" class="btn" onclick="approveApplication('${a.id}')">হিসাব যুক্ত করুন</button></div>`:''}
+  <div class="btnrow"><button type="button" class="btn soft" onclick="sendAppComment('${a.id}')">${icon('msg',16)} মেসেজ পাঠান</button>
+  ${a.mobile?`<button type="button" class="btn soft" onclick="waAppComment('${a.id}')">${icon('wa',16)} WhatsApp</button>`:''}
+  <button type="button" class="btn soft" onclick="closeSheet();render()">বন্ধ</button></div>
+ </div>`)
+ }catch(e){toast('খোলা যায়নি। '+friendlyError(e,'আবার চেষ্টা করুন'))}}
+async function sendAppComment(appId){
+ const a=S.applications.find(x=>x.id===appId);if(!a)return;
+ const t=await sendComment(a.userId,a.mobile,a.name,'ae-comment');
+ if(t){closeSheet();render()}}
+function waAppComment(appId){
+ const a=S.applications.find(x=>x.id===appId);if(!a||!a.mobile)return;
+ const text=val('ae-comment')||('আসসালামু আলাইকুম '+a.name+', '+set().orgName+' থেকে বলছি। আপনার সদস্য আবেদনের বিষয়ে।');
+ window.open(waLink(a.mobile,text),'_blank')}
+let approvingApp=false;
 async function approveApplication(appId){
- const a=S.applications.find(x=>x.id===appId);if(!a)return;
- const name=val('ae-name'),shares=parseInt(val('ae-shares'));
- if(!name||!shares||shares<1){$('#ae-err').textContent='নাম ও শেয়ার ঠিক দিন';return}
- const member={id:uid(),no:S.counters.member++,name,mobile:val('ae-mobile'),shares,
-  joinDate:today(),nominee:'',address:'',status:'active',photo:appEditPhoto||a.photo||''};
- S.members.push(member);
- Object.assign(a,{name,mobile:member.mobile,shares,photo:member.photo,status:'approved',memberId:member.id});
- pushMessage(a.userId,'approved','স্বাগতম! সদস্যপদ অনুমোদিত হয়েছে',
-  name+' · সদস্য নং '+bn(member.no)+' · '+bn(shares)+' শেয়ার। এখন লগইন করে সব দেখতে পারবেন।',{memberId:member.id});
- pushMessage('all','info','নতুন সদস্য যোগ হয়েছেন',name+' · সদস্য নং '+bn(member.no)+' · '+bn(shares)+' শেয়ার',{});
+ if(approvingApp)return;approvingApp=true;
+ try{
+ const a=S.applications.find(x=>x.id===appId);
+ if(!a){toast('আবেদন পাওয়া যায়নি');return}
+ const name=val('ae-name')||a.name,shares=parseInt(val('ae-shares'))||a.shares||1;
+ if(!name||!shares||shares<1){const e=$('#ae-err');if(e)e.textContent='নাম ও শেয়ার ঠিক দিন';toast('নাম ও শেয়ার ঠিক দিন');return}
+ let member=a.memberId?memberById(a.memberId):null;
+ if(!member){
+  member={id:uid(),no:S.counters.member++,name,mobile:val('ae-mobile'),shares,
+   joinDate:today(),nominee:'',address:val('ae-address'),status:'active',photo:appEditPhoto||a.photo||''};
+  S.members.push(member);
+  Object.assign(a,{name,mobile:member.mobile,shares,address:member.address,photo:member.photo,status:'approved',memberId:member.id});
+  pushMessage(a.userId,'approved','স্বাগতম! সদস্যপদ অনুমোদিত হয়েছে',
+   name+' · সদস্য নং '+bn(member.no)+' · '+bn(shares)+' শেয়ার। এখন লগইন করে সব দেখতে পারবেন।',{memberId:member.id});
+  pushMessage('all','info','নতুন সদস্য যোগ হয়েছেন',name+' · সদস্য নং '+bn(member.no)+' · '+bn(shares)+' শেয়ার',{});
+ }
+ const comment=val('ae-comment');
+ if(comment)pushMessage(a.userId,'info','সুপার অ্যাডমিনের মেসেজ',comment,{});
  save();
- if(ONLINE){const r=await api('/rest/v1/profiles?id=eq.'+a.userId,{method:'PATCH',
+ let linked=true;
+ if(ONLINE){try{const r=await api('/rest/v1/profiles?id=eq.'+a.userId,{method:'PATCH',
    body:JSON.stringify({role:'member',status:'approved',member_id:member.id,name,photo:member.photo||null})});
-  if(!r.ok)toast('সদস্য হয়েছে, তবে হিসাব যুক্ত করতে সমস্যা হয়েছে। ব্যবহারকারী অংশ থেকে যুক্ত করুন।')}
- toast('সদস্য অনুমোদিত হয়েছে');
- welcomeSheet(member)}
+  linked=r.ok}catch(e){linked=false}}
+ toast(linked?'সদস্য অনুমোদিত হয়েছে':'সদস্য হয়েছে, তবে হিসাব যুক্ত হয়নি — আবার অনুমোদনে চাপ দিন');
+ welcomeSheet(member)
+ }catch(e){toast('অনুমোদন হয়নি। '+friendlyError(e,'আবার চেষ্টা করুন'))}
+ finally{approvingApp=false}}
 async function rejectApplication(appId){
- const a=S.applications.find(x=>x.id===appId);if(!a)return;
+ const a=S.applications.find(x=>x.id===appId);if(!a){toast('আবেদন পাওয়া যায়নি');return}
+ const comment=val('ae-comment');
  confirmBox('আবেদন বাতিল করবেন?',a.name+'-এর আবেদন বাতিল হয়ে যাবে।','বাতিল করুন',async()=>{
+  try{
   a.status='rejected';
   pushMessage(a.userId,'rejected','আবেদন বাতিল হয়েছে',
-   'দুঃখিত, আপনার সদস্য আবেদনটি এই মুহূর্তে অনুমোদন করা যায়নি। সুপার অ্যাডমিনের সঙ্গে যোগাযোগ করুন।',{});
+   comment||'দুঃখিত, আপনার সদস্য আবেদনটি এই মুহূর্তে অনুমোদন করা যায়নি। সুপার অ্যাডমিনের সঙ্গে যোগাযোগ করুন।',{});
   save();
-  if(ONLINE)await api('/rest/v1/profiles?id=eq.'+a.userId,{method:'PATCH',
-   body:JSON.stringify({status:'rejected'})});
-  toast('আবেদন বাতিল হয়েছে');render()})}
+  if(ONLINE){try{await api('/rest/v1/profiles?id=eq.'+a.userId,{method:'PATCH',
+   body:JSON.stringify({status:'rejected'})})}catch(e){}}
+  toast('আবেদন বাতিল হয়েছে');render()
+  }catch(e){toast('বাতিল হয়নি। '+friendlyError(e,'আবার চেষ্টা করুন'));render()}})}
 
 /* জমার আবেদন: সদস্য পাঠায়, সুপার অ্যাডমিন অনুমোদন করে */
 function viewDepApp(){
@@ -1425,11 +1498,15 @@ function submitDepApp(){
   m.name+' · সদস্য '+bn(m.no)+' · '+monthLabel(a.forMonth)+' · '+methodLabel(a),{depAppId:a.id});
  save();toast('আবেদন পাঠানো হয়েছে');render()}
 function depAppDetail(depAppId){
- const a=S.depApps.find(x=>x.id===depAppId);if(!a){toast('আবেদন পাওয়া যায়নি');return}
+ try{
+ const a=S.depApps.find(x=>x.id===depAppId);
+ if(!a){toast('আবেদন পাওয়া যায়নি — আবার লোড করুন');return}
+ markRelatedRead('depapp','depAppId',a.id);
  const m=memberById(a.memberId);
  openSheet(`<h3>জমার আবেদন</h3>
  <div class="row" style="padding-top:2px">${avaHtml(m)}
- <div><div class="nm">${esc(m?m.name:a.name||'সদস্য')}</div>
+ <div style="flex:1;min-width:0"><div class="nm">${esc(m?m.name:a.name||'সদস্য')}</div>
+ <div class="sm ellipsis">${esc((m&&m.address)||'—')}${(m&&m.mobile)?' · '+bn(m.mobile):''}</div>
  <div class="sm">${m?'সদস্য '+bn(m.no)+' · বকেয়া '+taka(memberDue(m).due):''}</div></div></div>
  ${field('কোন মাসের জমা',monthSelect('de-month',a.forMonth))}
  <div class="set-2col"><div>${field('পরিমাণ (টাকা) *',inp('de-amount',bn(a.amount),'inputmode="numeric" class="amt-input" oninput="this.value=bn(this.value.replace(/[^0-9০-৯]/g,\'\'))"'))}</div>
@@ -1439,14 +1516,34 @@ function depAppDetail(depAppId){
  ${field('লেনদেন নম্বর (ঐচ্ছিক)',inp('de-txid',a.txid||''))}
  ${field('নোট (ঐচ্ছিক)',inp('de-note',a.note||''))}
  <div class="sumrow"><span>অবস্থা</span><b>${a.status==='pending'?'বিবেচনাধীন':a.status==='approved'?'জমা হয়েছে':'বাতিল'}</b></div>
+ ${commentBoxHtml('de-comment')}
  <div id="de-err" class="err"></div>
- ${a.status==='pending'?`<div class="btnrow"><button class="btn danger" onclick="rejectDepApp('${a.id}')">বাতিল করুন</button>
- <button class="btn" onclick="approveDepApp('${a.id}')">অনুমোদন — জমা করুন</button></div>`
- :`<div class="btnrow"><button class="btn soft" onclick="closeSheet()">বন্ধ করুন</button></div>`}`)}
-function approveDepApp(depAppId){
+ <div class="sheet-actions">
+  ${a.status==='pending'?`<div class="btnrow"><button type="button" class="btn danger" onclick="rejectDepApp('${a.id}')">বাতিল</button>
+  <button type="button" class="btn" onclick="approveDepApp('${a.id}')">অনুমোদন — জমা করুন</button></div>`:''}
+  <div class="btnrow"><button type="button" class="btn soft" onclick="sendDepComment('${a.id}')">${icon('msg',16)} মেসেজ পাঠান</button>
+  ${(m&&m.mobile)?`<button type="button" class="btn soft" onclick="waDepComment('${a.id}')">${icon('wa',16)} WhatsApp</button>`:''}
+  <button type="button" class="btn soft" onclick="closeSheet();render()">বন্ধ</button></div>
+ </div>`)
+ }catch(e){toast('খোলা যায়নি। '+friendlyError(e,'আবার চেষ্টা করুন'))}}
+async function sendDepComment(depAppId){
  const a=S.depApps.find(x=>x.id===depAppId);if(!a)return;
+ const t=await sendComment(a.memberId,null,a.name,'de-comment');
+ if(t){closeSheet();render()}}
+function waDepComment(depAppId){
+ const a=S.depApps.find(x=>x.id===depAppId);const m=a&&memberById(a.memberId);
+ if(!m||!m.mobile)return;
+ const text=val('de-comment')||('আসসালামু আলাইকুম '+m.name+', '+set().orgName+' থেকে বলছি। আপনার জমার আবেদনের বিষয়ে।');
+ window.open(waLink(m.mobile,text),'_blank')}
+let approvingDep=false;
+function approveDepApp(depAppId){
+ if(approvingDep)return;approvingDep=true;
+ try{
+ const a=S.depApps.find(x=>x.id===depAppId);
+ if(!a){toast('আবেদন পাওয়া যায়নি');return}
+ if(a.status==='approved'&&a.depositId){toast('এই জমা আগেই হয়েছে');location.hash='#/receipt/'+a.depositId;render();return}
  const amount=num('de-amount');
- if(amount<=0){$('#de-err').textContent='পরিমাণ ঠিক দিন';return}
+ if(amount<=0){const e=$('#de-err');if(e)e.textContent='পরিমাণ ঠিক দিন';toast('পরিমাণ ঠিক দিন');return}
  const dep={id:uid(),receiptNo:S.counters.receipt++,memberId:a.memberId,
   forMonth:val('de-month'),amount,date:val('de-date')||today(),method:val('de-method'),
   ...methodExtraVal('de'),txid:val('de-txid'),note:val('de-note')};
@@ -1456,14 +1553,21 @@ function approveDepApp(depAppId){
   status:'approved',depositId:dep.id});
  pushMessage(a.memberId,'deposit','জমা হয়েছে — '+taka(amount),
   'রসিদ '+bn(dep.receiptNo)+' · '+monthLabel(dep.forMonth)+' · '+methodLabel(dep),{depositId:dep.id});
- save();toast('জমা হয়েছে');location.hash='#/receipt/'+dep.id;render()}
+ const comment=val('de-comment');
+ if(comment)pushMessage(a.memberId,'info','সুপার অ্যাডমিনের মেসেজ',comment,{});
+ save();toast('জমা হয়েছে');location.hash='#/receipt/'+dep.id;render()
+ }catch(e){toast('জমা হয়নি। '+friendlyError(e,'আবার চেষ্টা করুন'))}
+ finally{approvingDep=false}}
 function rejectDepApp(depAppId){
- const a=S.depApps.find(x=>x.id===depAppId);if(!a)return;
+ const a=S.depApps.find(x=>x.id===depAppId);if(!a){toast('আবেদন পাওয়া যায়নি');return}
+ const comment=val('de-comment');
  confirmBox('আবেদন বাতিল করবেন?',taka(a.amount)+' জমার আবেদন বাতিল হয়ে যাবে।','বাতিল করুন',()=>{
+  try{
   a.status='rejected';
   pushMessage(a.memberId,'rejected','জমার আবেদন বাতিল হয়েছে',
-   taka(a.amount)+' · '+monthLabel(a.forMonth)+'। সুপার অ্যাডমিনের সঙ্গে যোগাযোগ করুন।',{});
-  save();toast('আবেদন বাতিল হয়েছে');render()})}
+   comment||(taka(a.amount)+' · '+monthLabel(a.forMonth)+'। সুপার অ্যাডমিনের সঙ্গে যোগাযোগ করুন।'),{});
+  save();toast('আবেদন বাতিল হয়েছে');render()
+  }catch(e){toast('বাতিল হয়নি। '+friendlyError(e,'আবার চেষ্টা করুন'));render()}})}
 
 /* নিজের ছবি / স্বাক্ষর */
 async function saveOwnPhoto(dataUrl){
@@ -1994,7 +2098,8 @@ function viewLogin(mode='login'){
   <p class="auth-note">আবেদন সুপার অ্যাডমিন অনুমোদন করলে সদস্য হতে পারবেন।</p>`
   +af('নাম *','user',inp('au-name','','autocomplete="name" placeholder="আপনার নাম"'))
   +af('মোবাইল','phone',inp('au-mobile','','inputmode="tel" placeholder="01XXXXXXXXX"'))
-  +af('শেয়ার সংখ্যা','wallet',inp('au-shares','১','inputmode="numeric"')):''}
+  +af('শেয়ার সংখ্যা','wallet',inp('au-shares','১','inputmode="numeric"'))
+  +af('ঠিকানা','home',inp('au-address','','placeholder="গ্রাম / মহল্লা, উপজেলা, জেলা"')):''}
   ${af('ইমেইল','mail',inp('au-email','','type="email" autocomplete="email" placeholder="name@example.com"'))}
   ${af('পাসওয়ার্ড','lock',inp('au-pass','','type="password" autocomplete="'+(mode==='signup'?'new-password':'current-password')+'" placeholder="••••••••"'))}
   ${mode==='login'?'<button type="button" class="auth-forgot" onclick="viewLogin(\'forgot\')">পাসওয়ার্ড ভুলে গেছেন?</button>':''}
@@ -2023,7 +2128,7 @@ async function doAuth(mode){
    if(isAdmin()){ /* প্রথম হিসাব = সুপার অ্যাডমিন */
     await loadRemote();sessionStorage.setItem('unlocked','1');
     toast('সুপার অ্যাডমিন হিসাব তৈরি হয়েছে');location.hash='#/home';render();return}
-   const app={id:uid(),userId:session.user.id,name,email,mobile:val('au-mobile'),
+   const app={id:uid(),userId:session.user.id,name,email,mobile:val('au-mobile'),address:val('au-address'),
     shares:Math.max(1,parseInt(val('au-shares').replace(/[০-৯]/g,c=>BN.indexOf(c)))||1),
     photo:signupPhoto||'',status:'pending',date:today(),ts:Date.now()};
    localStorage.setItem('ukhuwah-my-application',JSON.stringify(app));
@@ -2046,7 +2151,7 @@ async function submitApplication(app){
   if(r.ok){
    const msg={id:uid(),to:'admin',type:'application',
     title:'নতুন সদস্য আবেদন — '+app.name,
-    body:(app.mobile?'মোবাইল '+bn(app.mobile)+' · ':'')+bn(app.shares)+' শেয়ার · '+app.email,
+    body:(app.address?app.address+' · ':'')+(app.mobile?'মোবাইল '+bn(app.mobile)+' · ':'')+bn(app.shares)+' শেয়ার · '+app.email,
     date:today(),ts:Date.now(),readBy:[session.user.id],applicationId:app.id};
    await api('/rest/v1/messages?on_conflict=id',{method:'POST',
     headers:{Prefer:'resolution=merge-duplicates'},

@@ -848,3 +848,9 @@ input:focus,select:focus,textarea:focus{background:#fff;box-shadow:0 0 0 4px rgb
 .pend-btns{margin-top:12px;animation:fadeUp .45s .74s ease both}
 .pend-inbox{margin:18px 16px 0;animation:fadeUp .45s .8s ease both}
 @media(max-width:380px){.pend-step{width:76px;font-size:11.5px}.pend-head h1{font-size:21px}}
+/* ইনবক্স: সংখ্যা ব্যাজ, দুই লাইনের আবেদন সারি, নিচে আটকানো বাটন */
+.menu-badge{position:absolute;top:6px;right:10px;min-width:19px;height:19px;border-radius:99px;background:#e0483e;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid #fff}
+.app-row{align-items:center}
+.sheet-actions{position:sticky;bottom:-16px;background:linear-gradient(180deg,rgba(251,248,241,0),#fbf8f1 22%);padding:14px 0 4px;margin-top:6px}
+.sheet-actions .btnrow{margin-top:8px}
+textarea{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:11px 13px;font:inherit;background:#fff;resize:vertical}
