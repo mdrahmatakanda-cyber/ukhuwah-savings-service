@@ -729,3 +729,73 @@ input:focus,select:focus,textarea:focus{background:#fff;box-shadow:0 0 0 4px rgb
 .auth-forgot{display:block;margin:10px 2px 0 auto;font-size:13.5px;font-weight:700;color:#9a7422;animation:fadeUp .45s .48s ease both}
 .auth-forgot:active{opacity:.7}
 .auth-note{font-size:13.5px;line-height:1.7;color:#5f6f63;text-align:center;margin-top:8px}
+
+/* সিকিউরিটি লক: ফিঙ্গারপ্রিন্ট */
+.finger-btn{width:96px;height:96px;border-radius:50%;background:#fff;color:var(--green);display:flex;align-items:center;justify-content:center;margin:6px auto 10px;box-shadow:0 12px 28px rgba(60,80,70,.16),inset 0 0 0 2px #dff2e9;transition:transform .15s ease}
+.finger-btn:active{transform:scale(.93)}
+.finger-btn.busy{color:#9a7422;animation:fingerPulse 1s ease-in-out infinite}
+@keyframes fingerPulse{0%,100%{box-shadow:0 12px 28px rgba(60,80,70,.16),0 0 0 0 rgba(217,168,62,.45)}50%{box-shadow:0 12px 28px rgba(60,80,70,.16),0 0 0 16px rgba(217,168,62,0)}}
+.lock-note{color:var(--muted);font-size:13.5px;margin:0 0 8px}
+.sec-note{color:var(--muted);font-size:12.5px;font-weight:500;line-height:1.6}
+
+/* প্রোফাইল, ইনবক্স, ছবি, স্বাক্ষর */
+.profile-strip{display:flex;align-items:center;gap:12px;background:#fff;border-radius:20px;padding:10px 14px;margin-bottom:14px;box-shadow:0 6px 18px rgba(60,80,70,.08);color:inherit;text-decoration:none}
+.ps-photo{width:46px;height:46px;border-radius:50%;flex:none;overflow:hidden;background:linear-gradient(150deg,#0f7a64,#063f33);color:#f0c25e;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;border:2px solid #d9b96a}
+.ps-photo img{width:100%;height:100%;object-fit:cover}
+.ps-text{flex:1;min-width:0;display:flex;flex-direction:column}
+.ps-text b{font-size:15.5px;color:var(--deep);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-text small{font-size:12.5px;color:var(--muted)}
+.ps-go{font-size:13px;font-weight:700;color:var(--green)}
+.profile-card{text-align:center;padding:24px 18px}
+.profile-photo{width:104px;height:104px;margin:0 auto;border-radius:50%;position:relative;background:linear-gradient(150deg,#0f7a64,#063f33);color:#f0c25e;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:800;border:3px solid #d9b96a;box-shadow:0 14px 30px rgba(6,70,55,.25)}
+.profile-photo>img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.photo-edit{position:absolute;right:-2px;bottom:-2px;width:32px;height:32px;border-radius:50%;background:#fff;color:var(--green);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(60,80,70,.25);border:2px solid #dff2e9}
+.profile-name{font-size:21px;font-weight:800;color:var(--deep);margin-top:12px;line-height:1.3}
+.profile-sub{font-size:13.5px;color:var(--muted);margin-top:3px}
+.photo-pick{display:flex;align-items:center;gap:14px;margin:6px 0 14px}
+.photo-prev{width:72px;height:72px;border-radius:50%;flex:none;overflow:hidden;background:#eef5f0;color:var(--green);display:flex;align-items:center;justify-content:center;border:2px solid #d9b96a}
+.photo-prev img{width:100%;height:100%;object-fit:cover}
+.hero-photo{position:relative;width:52px;height:52px;border-radius:50%;flex:none;padding:0;background:#fff}
+.hero-photo img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.hero-photo-edit{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;background:#f0c25e;color:#063f33;display:flex;align-items:center;justify-content:center}
+.inbox-row{width:100%;background:none;text-align:left;cursor:pointer;font:inherit}
+.inbox-row.unread{background:#f4faf5}
+.unread-dot{display:block;width:9px;height:9px;border-radius:50%;background:#e0483e;margin:5px 0 0 auto}
+.inbox-alert{display:flex;align-items:center;gap:12px;background:#fdf6e3;border:1.5px solid #f0dc9f;color:#7a5c14;margin-bottom:12px}
+.receipt-sign{margin-top:14px;text-align:center}
+.receipt-sign img{max-width:190px;max-height:64px;object-fit:contain}
+.sign-prev{background:#fff;border:1.5px dashed #cbbd93;border-radius:16px;padding:10px;text-align:center;margin-bottom:10px}
+.sign-prev img{max-width:100%;max-height:110px;object-fit:contain}
+.sign-pad{width:100%;height:170px;background:#fff;border:1.5px dashed #cbbd93;border-radius:16px;touch-action:none}
+#print-area{display:none}
+@media print{
+ body{background:#fff!important}
+ #app,#modal-root,#toast-root,#sync-pill{display:none!important}
+ #print-area{display:block}
+ .pr-page{font-family:'SolaimanLipi',sans-serif;font-weight:600;color:#20302c;padding:6mm 4mm}
+ .pr-head{display:flex;align-items:center;gap:14px;border-bottom:3px double #c9a45c;padding-bottom:12px}
+ .pr-head img{width:62px;height:62px;border-radius:50%;object-fit:cover;border:2px solid #d9b96a}
+ .pr-org{font-size:22px;font-weight:800;color:#063f33}
+ .pr-ar{font-size:15px;color:#9a7422}
+ .pr-date{margin-left:auto;font-size:13px;color:#5b6d66}
+ .pr-title{text-align:center;font-size:19px;font-weight:800;color:#063f33;margin:16px 0 12px}
+ .pr-meta{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:#44544a;margin-bottom:12px}
+ .pr-sect{font-size:16px;font-weight:800;color:#063f33;margin:16px 0 8px}
+ .pr-table{width:100%;border-collapse:collapse;font-size:14px}
+ .pr-table th{background:#eef5f0;color:#063f33;text-align:left;padding:8px 10px;border:1px solid #d8e4da}
+ .pr-table td{padding:7px 10px;border:1px solid #e3ddcb}
+ .pr-table .r{text-align:right}
+ .pr-table .pr-total td{font-weight:800;background:#fdf6e3}
+ .pr-amount{text-align:center;font-size:30px;font-weight:800;color:#063f33;margin:10px 0 16px}
+ .pr-amount small{display:block;font-size:14px;font-weight:600;color:#5b6d66;margin-top:4px}
+ .pr-sums{margin-top:14px}
+ .pr-sums>div{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1.5px dashed #e3ddcb;font-size:15px}
+ .pr-foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:34px}
+ .pr-dua{font-size:13.5px;color:#5b6d66;line-height:1.7}
+ .pr-sign{text-align:center;width:220px;font-size:13.5px;color:#5b6d66}
+ .pr-sign img{max-width:200px;max-height:62px;object-fit:contain;display:block;margin:0 auto}
+ .pr-sign-line{border-bottom:2px solid #9db3aa;height:8px;margin-bottom:7px}
+}
+.set-hero-t{min-width:0;flex:1}
+.set-hero-t .nm{white-space:normal;line-height:1.3;font-size:16px}
+.set-role{flex:none}
