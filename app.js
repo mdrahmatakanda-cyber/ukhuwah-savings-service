@@ -77,7 +77,10 @@ if(!S.settings)S=defaultState();
 {const d=defaultState();S.settings={...d.settings,...S.settings,accounts:{...d.settings.accounts,...(S.settings.accounts||{})}};
 ['members','deposits','entries','investments','invTx','distributions','profitLedger','loans','notices','bin'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
 S.heads={...d.heads,...(S.heads||{})};S.counters={...d.counters,...(S.counters||{})}}
-function save(forceAll){localStorage.setItem(KEY,JSON.stringify(S));if(forceAll)lastSnapshot=null;if(typeof scheduleSync==='function')scheduleSync()}
+function save(forceAll){localStorage.setItem(KEY,JSON.stringify(S));
+ /* forceAll হলেও আগের snapshot মুছা যাবে না — নইলে কোন রেকর্ড মুছেছে তা বোঝা যায় না,
+    সার্ভারে DELETE-ই যেত না আর পুরনো তথ্য আবার ফিরে আসত */
+ if(typeof scheduleSync==='function')scheduleSync()}
 const set=()=>S.settings;
 const activeMembers=()=>S.members.filter(m=>m.status==='active');
 const totalShares=()=>activeMembers().reduce((a,m)=>a+ +m.shares,0);
@@ -119,6 +122,17 @@ const loanOutstanding=l=>+l.amount-sum(l.repayments,r=>+r.amount);
 function waLink(mobile,text){let n=String(mobile||'').replace(/\D/g,'');if(n.startsWith('0'))n='88'+n;return `https://wa.me/${n}?text=${encodeURIComponent(text)}`}
 function dueReminder(m){const d=memberDue(m);return `আসসালামু আলাইকুম ${m.name}, ${set().orgName}-এ আপনার বকেয়া ${taka(d.due)} (${bn(d.monthsBehind)} মাস)। অনুগ্রহ করে জমা দিন। জাযাকাল্লাহু খাইরান।`}
 /* ---------- ui helpers ---------- */
+function friendlyError(e,fallback){
+ const m=String(e?.message||e||'');
+ if(/[\u0980-\u09FF]/.test(m))return m; /* ইতিমধ্যে বাংলায় হলে 그대로 */
+ if(/invalid login|invalid credentials/i.test(m))return 'ইমেইল বা পাসওয়ার্ড মেলেনি';
+ if(/already registered|already exists|user.*exists/i.test(m))return 'এই ইমেইলে আগেই হিসাব আছে';
+ if(/password.*(least|short|weak)|weak password/i.test(m))return 'পাসওয়ার্ড আরো বড় ও শক্ত দিন';
+ if(/invalid email|unable to validate email/i.test(m))return 'ঠিক ইমেইল লিখুন';
+ if(/only admin/i.test(m))return 'শুধু অ্যাডমিন সব মুছতে পারবেন';
+ if(/rate limit|too many/i.test(m))return 'অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করুন';
+ if(/failed to fetch|network|load failed/i.test(m))return 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। সংযোগ দেখে আবার চেষ্টা করুন';
+ return fallback||'সমস্যা হয়েছে। আবার চেষ্টা করুন'}
 function toast(msg){$('#toast-root').innerHTML=`<div class="toast">${esc(msg)}</div>`;setTimeout(()=>$('#toast-root').innerHTML='',2600)}
 function openSheet(html){$('#modal-root').innerHTML=`<div class="overlay" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="grab"></div>${html}</div></div>`}
 function closeSheet(){$('#modal-root').innerHTML=''}
@@ -965,8 +979,36 @@ function clearAllData(){
  ${field('নিশ্চিত করতে লিখুন',inp('clear-confirm'))}
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
  <button class="btn danger" onclick="doClearAll()">সব মুছুন</button></div>`)}
-function doClearAll(){if(val('clear-confirm')!=='মুছুন'){toast('ঠিকমতো লিখুন');return}
- const pin=set().pin;S=defaultState();S.settings.pin=pin;save(true);closeSheet();toast('সব তথ্য মোছা হয়েছে');location.hash='#/home';render()}
+async function doClearAll(){if(val('clear-confirm')!=='মুছুন'){toast('ঠিকমতো লিখুন');return}
+ if(ONLINE&&!session){toast('আগে লগইন করুন');return}
+ if(ONLINE&&!isAdmin()){toast('শুধু অ্যাডমিন সব তথ্য মুছতে পারবেন');return}
+ const pin=set().pin,pinOn=set().pinOn,fresh=defaultState();
+ fresh.settings.pin=pin;fresh.settings.pinOn=pinOn;
+ wiping=true;clearTimeout(syncTimer);pendingSync=false;
+ openSheet(`<h3>মোছা হচ্ছে…</h3><p style="color:#55655a;font-size:14.5px;line-height:1.7">অপেক্ষা করুন, পেজ বন্ধ করবেন না।</p>`);
+ try{
+  if(ONLINE){
+   /* প্রতিটি DELETE-এ ফিল্টার বাধ্যতামূলক — ফিল্টার ছাড়া সার্ভার
+      "DELETE requires a WHERE clause" বলে ফিরিয়ে দেয় */
+   const tables=[...Object.values(COLS).map(t=>[t,'id']),['heads','id'],['settings','key']];
+   for(const[table,pk]of tables){
+    const r=await api('/rest/v1/'+table+'?'+pk+'=not.is.null',{method:'DELETE'});
+    if(!r.ok)throw new Error('delete failed')}
+   const {pin:_p,pinOn:_po,...rest}=fresh.settings;
+   let r=await api('/rest/v1/heads?on_conflict=id',{method:'POST',
+    headers:{Prefer:'resolution=merge-duplicates'},
+    body:JSON.stringify(Object.entries(fresh.heads).map(([type,heads])=>({id:type,data:{type,heads}})))});
+   if(!r.ok)throw new Error('heads failed');
+   r=await api('/rest/v1/settings?on_conflict=key',{method:'POST',
+    headers:{Prefer:'resolution=merge-duplicates'},
+    body:JSON.stringify({key:'app',value:{settings:rest,counters:fresh.counters,demo:false}})});
+   if(!r.ok)throw new Error('settings failed')}
+  S=fresh;localStorage.setItem(KEY,JSON.stringify(S));
+  lastSnapshot=ONLINE?snapshot():null;fundSummary=null;
+  wiping=false;closeSheet();toast('সব তথ্য মোছা হয়েছে');location.hash='#/home';render();
+ }catch(e){wiping=false;closeSheet();
+  toast('মোছা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন');
+  if(ONLINE)loadRemote().then(ok=>{if(ok)render()})}}
 function confirmLogout(){
  openSheet(`<h3>সাধারণ লগ আউট করবেন?</h3>
  <p style="color:#55655a;font-size:14.5px;line-height:1.75">হিসাব ও সব তথ্য ঠিক থাকবে। পরে একই ইমেইল-পাসওয়ার্ড দিয়ে আবার লগইন করা যাবে।</p>
@@ -992,8 +1034,8 @@ async function doWipeAll(){
  try{
   const r=await api('/rest/v1/rpc/wipe_all_data',{method:'POST',body:'{}'});
   if(!r.ok){const d=await r.json().catch(()=>({}));
-   throw new Error(d.message||d.hint||'সার্ভার থেকে মোছা যায়নি')}
- }catch(e){wiping=false;closeSheet();toast('মোছা যায়নি: '+e.message);return}
+   throw new Error(friendlyError(d.message||d.hint,'আবার চেষ্টা করুন'))}
+ }catch(e){wiping=false;closeSheet();toast('মোছা যায়নি। '+friendlyError(e,'ইন্টারনেট দেখে আবার চেষ্টা করুন'));return}
  /* সার্ভারে মোছা শেষ — এখন এই ডিভাইসের সব তথ্য মুছে লগ আউট */
  clearTimeout(syncTimer);pendingSync=false;lastSnapshot=null;fundSummary=null;
  S=defaultState();session=null;profile=null;
@@ -1050,7 +1092,7 @@ async function authRequest(path,body){
  const r=await fetch(CFG.supabaseUrl+path,{method:'POST',
   headers:{apikey:CFG.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify(body)});
  const d=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error(d.error_description||d.msg||d.message||'সমস্যা হয়েছে');
+ if(!r.ok)throw new Error(friendlyError(d.error_description||d.msg||d.message,'সমস্যা হয়েছে। আবার চেষ্টা করুন'));
  return d}
 function setSession(d){session={access_token:d.access_token,refresh_token:d.refresh_token,user:d.user};
  localStorage.setItem('ukhuwah-session',JSON.stringify(session))}
@@ -1111,8 +1153,9 @@ async function pushSync(){
      headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify(rows)});
     if(!res.ok)throw new Error(table)}
    const removed=Object.keys(prev[k]||{}).filter(id=>!snap[k][id]);
-   if(removed.length){
-    const res=await api('/rest/v1/'+table+'?id=in.('+removed.map(encodeURIComponent).join(',')+')',{method:'DELETE'});
+   for(let i=0;i<removed.length;i+=100){
+    const chunk=removed.slice(i,i+100);
+    const res=await api('/rest/v1/'+table+'?id=in.('+chunk.map(encodeURIComponent).join(',')+')',{method:'DELETE'});
     if(!res.ok)throw new Error(table)}}
   if(wiping){syncing=false;return}
   if(prev.heads!==snap.heads){
@@ -1199,7 +1242,7 @@ async function doAuth(mode){
   }else setSession(await authRequest('/auth/v1/token?grant_type=password',{email,password}));
   await loadProfile();await loadRemote();sessionStorage.setItem('unlocked','1');
   toast('লগইন হয়েছে');location.hash='#/home';render();
- }catch(e){done();$('#au-err').textContent='লগইন হয়নি: '+e.message}}
+ }catch(e){done();$('#au-err').textContent='লগইন হয়নি। '+friendlyError(e,'আবার চেষ্টা করুন')}}
 async function doForgot(){
  const email=val('au-email'),err=$('#au-err');
  if(!email||!email.includes('@')){err.style.color='';err.style.background='';err.textContent='ঠিক ইমেইল লিখুন';return}
@@ -1289,7 +1332,7 @@ async function createUser(){
   <div class="sumrow"><span>ইমেইল</span><b>${esc(email)}</b></div>
   <div class="sumrow"><span>পাসওয়ার্ড</span><b>${esc(password)}</b></div></div>
   <div class="btnrow"><button class="btn" onclick="closeSheet();loadUsers()">ঠিক আছে</button></div>`);
- }catch(e){$('#cu-err').textContent=e.message}}
+ }catch(e){$('#cu-err').textContent=friendlyError(e,'হিসাব তৈরি হয়নি। আবার চেষ্টা করুন')}}
 /* ---------- member home (member role) ---------- */
 function viewMemberHome(){
  const m=memberById(profile?.member_id);

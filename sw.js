@@ -1,4 +1,4 @@
-const CACHE = 'ukhuwah-v10';
+const CACHE = 'ukhuwah-v11';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'config.js',
   'manifest.webmanifest','solaiman-lipi.woff2','solaiman-lipi-bold.woff2', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 self.addEventListener('install', e => {
