@@ -58,6 +58,8 @@ download:'<path d="M12 4v11m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/>',
 lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 mail:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>',
 finger:'<path d="M12 11a3 3 0 0 1 3 3c0 2.5-.5 4.5-1 6.5"/><path d="M9 14c0 3-.3 5-1 7"/><path d="M12 8a6 6 0 0 1 6 6c0 2-.2 4-.6 6"/><path d="M6 14c0 1.8-.2 3.4-.6 5"/><path d="M12 5a9 9 0 0 1 9 9"/><path d="M3.6 10.5A9 9 0 0 1 12 5"/>',
+check2:'<path d="m4.5 12.5 5 5 10-11"/>',
+wa:'<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M9.2 8.8c.2 3.2 2.8 5.8 6 6l1.3-1.8-2.7-1.2-1 .9a6.4 6.4 0 0 1-2-2l.9-1-1.2-2.7z"/>',
 user:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5"/>'};
 const icon=(n,s=21)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[n]||''}</svg>`;
 const AVA=[['#dff2e9','var(--green)'],['#ffe9cf','#a05a12'],['#e2ecfd','#2b5cb8'],['#fde3e7','var(--rose-ink)'],['#ece5fb','#6b4bb8'],['#fdf0d7','#9a7422']];
@@ -114,7 +116,7 @@ function methodSelectX(id,prefix,val2){return `<select id="${id}" onchange="meth
 const KEY='ukhuwah-samiti-v1';
 function defaultState(){return{
  settings:{orgName:'উখুয়া সেভিং এন্ড সার্ভিস',arabicName:'صندوق الأخوة للإدخار والخدمة',purpose:'কয়েকজন সাথী মিলে নিয়মিত সঞ্চয় করে যৌথভাবে বিনিয়োগের মাধ্যমে নিজেদের অর্থনৈতিকভাবে উন্নত করা এবং অর্জিত লাভের একটি অংশ জনসেবায় ব্যয় করা। সদস্যদের নিয়মিত সঞ্চয় একটি যৌথ কল্যাণ তহবিলে জমা হয়, সৎ ও নিরাপদ বিনিয়োগে সদস্যদের আর্থিক উপকার হয় এবং লাভের নির্দিষ্ট অংশ সমাজকল্যাণ ও জনসেবায় ব্যয় হয়।',perShare:500,windowStart:15,windowEnd:18,lateFeeOn:false,lateFee:0,publicPct:10,
-  cashierName:'',cashierNumber:'',qardOn:false,pin:null,signature:'',adminPhoto:'',adminName:'',
+  cashierName:'',cashierNumber:'',qardOn:false,pin:null,signature:'',adminPhoto:'',adminName:'',adminWhatsapp:'',
   accounts:{bkash:{name:'',number:''},nagad:{name:'',number:''},bank:{name:'',number:''}}},
  members:[],deposits:[],entries:[],investments:[],invTx:[],distributions:[],profitLedger:[],loans:[],notices:[],applications:[],depApps:[],messages:[],
  heads:{income:['বিনিয়োগ লাভ','অনুদান','অন্যান্য আয়'],expense:['অফিস খরচ','যাতায়াত','ছাপা ও কাগজ','অন্যান্য খরচ'],service:['গরিব সহায়তা','শিক্ষা সহায়তা','চিকিৎসা সহায়তা','অন্যান্য সেবা']},
@@ -167,7 +169,7 @@ const investedOut=()=>sum(S.investments.filter(i=>!i.closed),i=>+i.amount)-sum(S
 const profitTotal=()=>sum(S.invTx.filter(t=>t.type==='profit'),t=>+t.amount)-sum(S.invTx.filter(t=>t.type==='loss'),t=>+t.amount);
 const serviceBalance=()=>sum(S.distributions,d=>+d.publicAmt)+sum(S.entries.filter(e=>e.type==='service-income'),e=>+e.amount)-sum(S.entries.filter(e=>e.type==='service'),e=>+e.amount);
 const loanOutstanding=l=>+l.amount-sum(l.repayments,r=>+r.amount);
-function waLink(mobile,text){let n=String(mobile||'').replace(/\D/g,'');if(n.startsWith('0'))n='88'+n;return `https://wa.me/${n}?text=${encodeURIComponent(text)}`}
+function waLink(mobile,text){let n=String(mobile||'').replace(/\D/g,'');if(n.startsWith('0'))n='88'+n;else if(n.startsWith('1')&&n.length===10)n='880'+n;return `https://wa.me/${n}?text=${encodeURIComponent(text)}`}
 function dueReminder(m){const d=memberDue(m);return `আসসালামু আলাইকুম ${m.name}, ${set().orgName}-এ আপনার বকেয়া ${taka(d.due)} (${bn(d.monthsBehind)} মাস)। অনুগ্রহ করে জমা দিন। জাযাকাল্লাহু খাইরান।`}
 /* ---------- ui helpers ---------- */
 function friendlyError(e,fallback){
@@ -1103,6 +1105,7 @@ function viewSettings(){
  ${sec('org','book','c-green','প্রতিষ্ঠান',`
   ${field('প্রতিষ্ঠানের নাম',inp('st-org',s.orgName))}
   ${field('সুপার অ্যাডমিনের নাম (ঐচ্ছিক)',inp('st-adminname',s.adminName||profile?.name||''))}
+  ${field('সুপার অ্যাডমিনের WhatsApp নম্বর',inp('st-adminwa',s.adminWhatsapp||'','inputmode="tel" placeholder="01XXXXXXXXX"'))}
   ${field('আরবি নাম',inp('st-arabic',s.arabicName))}
   ${field('উদ্দেশ্য',`<textarea id="st-purpose" rows="4">${esc(s.purpose)}</textarea>`)}`)}
  ${sec('rules','wallet','c-peach','জমার নিয়ম',`
@@ -1160,6 +1163,7 @@ function saveSettings(quiet){
  const s=set();
  s.orgName=val('st-org')||s.orgName;s.arabicName=val('st-arabic');s.purpose=val('st-purpose');
  if(document.getElementById('st-adminname'))s.adminName=val('st-adminname');
+ if(document.getElementById('st-adminwa'))s.adminWhatsapp=val('st-adminwa');
  s.perShare=Math.max(1,num('st-pershare')||s.perShare);
  s.windowStart=Math.min(28,Math.max(1,num('st-wstart')||15));
  s.windowEnd=Math.min(28,Math.max(s.windowStart,num('st-wend')||18));
@@ -2147,28 +2151,51 @@ async function createUser(){
 function viewPending(){
  const app=S.applications.find(a=>a.userId===myUid());
  const msgs=myMessages();
- $('#app').innerHTML=`<div class="wrap" style="padding-bottom:40px">
- <div class="head"><img src="icon-192.png" alt="">
- <div><h1>${esc(set().orgName)}</h1><div class="sub">${todayLabel()}</div></div>
- <button class="bell" onclick="confirmLogout()" aria-label="লগআউট">${icon('lock',19)}</button></div>
- <div class="card profile-card">
-  <div class="profile-photo">${(profile?.photo||app?.photo)?`<img src="${profile?.photo||app.photo}" alt="">`:`<span>${esc([...String(profile?.name||app?.name||'স').trim()][0]||'স')}</span>`}</div>
-  <div class="profile-name">${esc(profile?.name||app?.name||'আবেদনকারী')}</div>
-  <div class="profile-sub">${esc(profile?.email||app?.email||'')}</div>
-  ${app?`<div class="sm">${app.mobile?'মোবাইল '+bn(app.mobile)+' · ':''}${bn(app.shares)} শেয়ার · আবেদন ${dateLabel(app.date)}</div>`:''}
-  <div style="margin-top:14px"><span class="badge ${isRejected()?'due':'warn'}" style="font-size:14px;padding:7px 18px">${isRejected()?'আবেদন বাতিল হয়েছে':'আবেদন বিবেচনাধীন'}</span></div>
-  <p style="color:#55655a;font-size:14.5px;line-height:1.8;margin-top:14px">${isRejected()
+ const rej=isRejected();
+ const name=profile?.name||app?.name||'আবেদনকারী';
+ const photo=profile?.photo||app?.photo||'';
+ const waNum=set().adminWhatsapp||'01752005057';
+ const waText=rej
+  ?`আসসালামু আলাইকুম, আমি ${name}। ${set().orgName}-এ আমার সদস্য আবেদনটি বাতিল হয়েছে। অনুগ্রহ করে বিষয়টি দেখবেন।`
+  :`আসসালামু আলাইকুম, আমি ${name}। ${set().orgName}-এ সদস্য আবেদন করেছি${app?.shares?' ('+bn(app.shares)+' শেয়ার)':''}। অনুগ্রহ করে আবেদনটি অনুমোদন করবেন। জাযাকাল্লাহু খাইরান।`;
+ const step=(state,label,ic)=>`<div class="pend-step ${state}"><span class="pend-dot">${icon(ic,17)}</span><span>${label}</span></div>`;
+ $('#app').innerHTML=`<div class="pend">
+ <div class="pend-head">
+  <button class="pend-logout" onclick="confirmLogout()" aria-label="লগআউট">${icon('lock',18)}</button>
+  <div class="pend-logo"><img src="icon-512.png" alt=""></div>
+  <h1>${esc(set().orgName)}</h1>
+  <div class="pend-ar">${esc(set().arabicName)}</div>
+  <div class="pend-date">${todayLabel()}</div>
+ </div>
+ <div class="pend-card">
+  <div class="pend-photo">${photo?`<img src="${photo}" alt="">`:`<span>${esc([...String(name).trim()][0]||'স')}</span>`}</div>
+  <div class="pend-name">${esc(name)}</div>
+  <div class="pend-mail">${esc(profile?.email||app?.email||'')}</div>
+  ${app?`<div class="pend-chips">
+   ${app.mobile?`<span>${icon('phone',14)} ${bn(app.mobile)}</span>`:''}
+   <span>${icon('wallet',14)} ${bn(app.shares)} শেয়ার</span>
+   <span>${icon('cal',14)} আবেদন ${dateLabel(app.date)}</span></div>`:''}
+  <div class="pend-badge ${rej?'rej':''}">${icon(rej?'clock':'clock',15)} ${rej?'আবেদন বাতিল হয়েছে':'আবেদন বিবেচনাধীন'}</div>
+  <div class="pend-steps">
+   ${step('done','আবেদন পাঠানো হয়েছে','check2')}
+   <i class="pend-line ${rej?'rej':'half'}"></i>
+   ${step(rej?'rej':'now',rej?'অনুমোদন হয়নি':'সুপার অ্যাডমিনের অনুমোদন',rej?'clock':'user')}
+   <i class="pend-line"></i>
+   ${step('','সদস্য','users')}
+  </div>
+  <p class="pend-note">${rej
    ?'দুঃখিত, আপনার আবেদনটি অনুমোদন করা যায়নি। সুপার অ্যাডমিনের সঙ্গে যোগাযোগ করুন।'
-   :'আপনার আবেদন সুপার অ্যাডমিনের কাছে গেছে। অনুমোদন হলেই এই ইমেইল-পাসওয়ার্ড দিয়ে ঢুকে সব দেখতে পারবেন ইনশাআল্লাহ।'}</p>
-  <div class="btnrow"><button class="btn soft" onclick="refreshPending()">${icon('clock',16)} আবার দেখুন</button>
+   :'অনুমোদন হলেই এই ইমেইল-পাসওয়ার্ড দিয়ে ঢুকে সব দেখতে পারবেন ইনশাআল্লাহ।'}</p>
+  <a class="pend-wa" href="${waLink(waNum,waText)}" target="_blank" rel="noopener">${icon('wa',22)} সুপার অ্যাডমিনের সঙ্গে WhatsApp-এ যোগাযোগ</a>
+  <div class="btnrow pend-btns"><button class="btn soft" onclick="refreshPending()">${icon('clock',16)} আবার দেখুন</button>
   <a class="btn soft" href="#/purpose-public">${icon('book',16)} আমাদের উদ্দেশ্য</a></div>
  </div>
- ${msgs.length?`<div class="sect"><h3>ইনবক্স</h3></div>
+ ${msgs.length?`<div class="pend-inbox"><div class="sect"><h3>ইনবক্স</h3></div>
  <div class="card flush">${msgs.map(m=>`<div class="row" style="align-items:flex-start">
   <span class="ava" style="background:#fdf0d7;color:#9a7422">${icon(MSG_ICON[m.type]||'msg',19)}</span>
   <div style="flex:1;min-width:0"><div class="nm">${esc(m.title)}</div>
   <div class="sm">${dateLabel(m.date)}</div>
-  ${m.body?`<div style="font-size:14px;line-height:1.7">${esc(m.body)}</div>`:''}</div></div>`).join('')}</div>`:''}
+  ${m.body?`<div style="font-size:14px;line-height:1.7">${esc(m.body)}</div>`:''}</div></div>`).join('')}</div></div>`:''}
  </div>`}
 async function refreshPending(){
  await loadProfile();await loadRemote();
