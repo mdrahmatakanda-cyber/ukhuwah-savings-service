@@ -2357,7 +2357,7 @@ function installButtonHtml(){
  if(isInstalledApp())return '';
  return `<button type="button" class="install-btn" onclick="doInstall()">
   <span class="install-ic">${icon('download',21)}</span>
-  <span class="install-tx"><b>সরাসরি অ্যাপ ইন্সটল করুন</b><small>লগইন ছাড়াই ফোনের হোমস্ক্রিনে বসান</small></span>
+  <span class="install-tx"><b>অ্যাপ ইন্সটল করুন</b></span>
   <span class="install-arrow">›</span></button>`}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPromptEvent=e;window.__installPrompt=e;
  if(session&&(location.hash||'#/home').includes('home'))render()});
