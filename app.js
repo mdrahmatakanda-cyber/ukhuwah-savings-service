@@ -436,7 +436,7 @@ function viewHome(){
  <div class="card flush">${dueMembers.length?dueMembers.slice(0,5).map(dueRow).join(''):emptyState('কারো বাকি নেই, আলহামদুলিল্লাহ')}</div>
  <div class="sect"><h3>আরো</h3></div>
  <div class="menu-grid">${menu.map(([r,ic,l])=>`<a href="#/${r}" style="position:relative">${icon(ic,23)}${l}${r==='inbox'&&unreadCount()?`<span class="menu-badge">${bn(unreadCount())}</span>`:''}</a>`).join('')}</div>
- ${installPromptEvent?`<div class="install-banner"><img src="icon-192.png" alt="">
+ ${installPromptEvent&&!isInstalledApp()?`<div class="install-banner"><img src="icon-192.png" alt="">
  <div style="flex:1;font-size:14px;font-weight:600">ফোনে অ্যাপ হিসেবে বসান</div>
  <button class="btn sm gold" onclick="doInstall()">ইনস্টল</button></div>`:''}`);
  animateDashboard()}
@@ -2082,6 +2082,7 @@ function viewLogin(mode='login'){
    <div id="au-err" class="auth-err"></div>
    <button type="submit" id="au-btn" class="auth-main">${mode==='forgot'?'লিংক পাঠান':'পাসওয়ার্ড বসান'}</button>
    <button type="button" class="auth-alt" onclick="recoveryTokens=null;viewLogin('login')">লগইনে ফিরে যান</button>
+   ${installButtonHtml()}
   </form>
   </div>`;return}
  $('#app').innerHTML=`<div class="auth">
@@ -2108,6 +2109,7 @@ function viewLogin(mode='login'){
   <div class="auth-or"><span>অথবা</span></div>
   <button type="button" class="auth-alt" onclick="viewLogin('${mode==='signup'?'login':'signup'}')">${mode==='signup'?'আগে থেকে হিসাব আছে? লগইন':'নতুন সদস্য আবেদন'}</button>
   <a class="auth-purpose" href="#/purpose-public">${icon('book',17)}আমাদের উদ্দেশ্য</a>
+  ${installButtonHtml()}
  </form>
  </div>`}
 async function doAuth(mode){
@@ -2294,6 +2296,7 @@ function viewPending(){
   <a class="pend-wa" href="${waLink(waNum,waText)}" target="_blank" rel="noopener">${icon('wa',22)} সুপার অ্যাডমিনের সঙ্গে WhatsApp-এ যোগাযোগ</a>
   <div class="btnrow pend-btns"><button class="btn soft" onclick="refreshPending()">${icon('clock',16)} আবার দেখুন</button>
   <a class="btn soft" href="#/purpose-public">${icon('book',16)} আমাদের উদ্দেশ্য</a></div>
+  ${installButtonHtml()}
  </div>
  ${msgs.length?`<div class="pend-inbox"><div class="sect"><h3>ইনবক্স</h3></div>
  <div class="card flush">${msgs.map(m=>`<div class="row" style="align-items:flex-start">
@@ -2339,13 +2342,50 @@ function viewPurposePublic(){
  <div class="sumrow"><span>শেয়ারপ্রতি মাসিক জমা</span><b>${taka(s.perShare)}</b></div>
  <div class="sumrow"><span>জমার সময়</span><b>প্রতি মাসের ${bn(s.windowStart)}–${bn(s.windowEnd)} তারিখ</b></div>
  <div class="sumrow"><span>লাভ থেকে জনসেবা</span><b>${bn(s.publicPct)}%</b></div></div>
- <div class="btnrow"><a class="btn" href="#/home">লগইন করুন</a></div></div>`}
+ <div class="btnrow"><a class="btn" href="#/home">লগইন করুন</a></div>
+ ${installButtonHtml()}
+ </div>`}
 window.addEventListener('hashchange',render);
-let installPromptEvent=null;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPromptEvent=e;
- if((location.hash||'#/home').includes('home'))render()});
-async function doInstall(){if(!installPromptEvent)return;installPromptEvent.prompt();
- await installPromptEvent.userChoice;installPromptEvent=null;render()}
+let installPromptEvent=window.__installPrompt||null;
+let appInstalledFlag=!!window.__appInstalled;
+function isInstalledApp(){
+ return appInstalledFlag||window.__appInstalled
+  ||matchMedia('(display-mode: standalone)').matches
+  ||matchMedia('(display-mode: fullscreen)').matches
+  ||navigator.standalone===true}
+function installButtonHtml(){
+ if(isInstalledApp())return '';
+ return `<button type="button" class="install-btn" onclick="doInstall()">
+  <span class="install-ic">${icon('download',21)}</span>
+  <span class="install-tx"><b>সরাসরি অ্যাপ ইন্সটল করুন</b><small>লগইন ছাড়াই ফোনের হোমস্ক্রিনে বসান</small></span>
+  <span class="install-arrow">›</span></button>`}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPromptEvent=e;window.__installPrompt=e;
+ if(session&&(location.hash||'#/home').includes('home'))render()});
+window.addEventListener('appinstalled',()=>{appInstalledFlag=true;window.__appInstalled=true;
+ installPromptEvent=null;window.__installPrompt=null;closeSheet();toast('আলহামদুলিল্লাহ, অ্যাপ ইনস্টল হয়েছে');render()});
+async function doInstall(){
+ const ev=installPromptEvent||window.__installPrompt;
+ if(ev){try{ev.prompt();const choice=await ev.userChoice;
+   if(choice&&choice.outcome==='accepted'){installPromptEvent=null;window.__installPrompt=null}
+   else toast('ইনস্টল হয়নি। চাইলে আবার চাপ দিন');
+  }catch(e){installHelpSheet()}
+  return}
+ installHelpSheet()}
+function installHelpSheet(){
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ openSheet(`<div class="install-help">
+  <img src="icon-192.png" alt="">
+  <h3>ফোনে অ্যাপ বসান</h3>
+  ${ios?`<ol>
+   <li>নিচের <b>Share</b> (ভাগ করুন) বাটনে চাপ দিন</li>
+   <li><b>Add to Home Screen</b> বেছে নিন</li>
+   <li><b>Add</b> চাপলেই হোমস্ক্রিনে <b>Ukhuwah</b> অ্যাপ বসবে</li></ol>`
+  :`<ol>
+   <li>ব্রাউজারের উপরের <b>⋮</b> মেনুতে চাপ দিন</li>
+   <li><b>Install app</b> অথবা <b>Add to Home screen</b> বেছে নিন</li>
+   <li><b>Install / Add</b> চাপলেই হোমস্ক্রিনে <b>Ukhuwah</b> অ্যাপ বসবে</li></ol>`}
+  <div class="btnrow"><button class="btn" onclick="closeSheet()">বুঝেছি</button></div>
+ </div>`)}
 function animateDashboard(){
  const arc=document.getElementById('ring-arc');
  if(arc)requestAnimationFrame(()=>{arc.style.strokeDashoffset=arc.dataset.off});

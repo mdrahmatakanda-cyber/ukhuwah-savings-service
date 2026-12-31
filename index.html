@@ -14,6 +14,12 @@
 <div id="app"></div>
 <div id="modal-root"></div>
 <div id="toast-root"></div>
+<script>
+/* ইনস্টল সুযোগ আগেভাগে ধরে রাখা, যাতে লগইন পেজ থেকেই ইনস্টল করা যায় */
+window.__installPrompt=null;window.__appInstalled=false;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__installPrompt=e});
+window.addEventListener('appinstalled',function(){window.__appInstalled=true;window.__installPrompt=null});
+</script>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>
