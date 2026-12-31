@@ -1219,7 +1219,7 @@ async function doClearAll(){if(val('clear-confirm')!=='মুছুন'){toast('
     body:JSON.stringify({key:'app',value:{settings:rest,counters:fresh.counters,demo:false}})});
    if(!r.ok)throw new Error('settings failed')}
   S=fresh;localStorage.setItem(KEY,JSON.stringify(S));
-  lastSnapshot=ONLINE?snapshot():null;fundSummary=null;
+  lastSnapshot=ONLINE?snapshot():null;persistSnapshot();fundSummary=null;
   localStorage.removeItem('ukhuwah-my-application');
   wiping=false;closeSheet();toast('সব তথ্য মোছা হয়েছে');location.hash='#/home';render();
  }catch(e){wiping=false;closeSheet();
@@ -1251,7 +1251,7 @@ async function doWipeAll(){
    throw new Error(friendlyError(d.message||d.hint,'আবার চেষ্টা করুন'))}
  }catch(e){wiping=false;closeSheet();toast('মোছা যায়নি। '+friendlyError(e,'ইন্টারনেট দেখে আবার চেষ্টা করুন'));return}
  /* সার্ভারে মোছা শেষ — এখন এই ডিভাইসের সব তথ্য মুছে লগ আউট */
- clearTimeout(syncTimer);pendingSync=false;lastSnapshot=null;fundSummary=null;
+ clearTimeout(syncTimer);pendingSync=false;lastSnapshot=null;try{localStorage.removeItem(SNAP_KEY)}catch(e){}fundSummary=null;
  S=defaultState();session=null;profile=null;
  localStorage.removeItem(KEY);localStorage.removeItem('ukhuwah-session');localStorage.removeItem(LOCK_KEY);
  localStorage.removeItem('ukhuwah-my-application');
@@ -1417,7 +1417,9 @@ async function approveApplication(appId){
  if(!name||!shares||shares<1){const e=$('#ae-err');if(e)e.textContent='নাম ও শেয়ার ঠিক দিন';toast('নাম ও শেয়ার ঠিক দিন');return}
  let member=a.memberId?memberById(a.memberId):null;
  if(!member){
-  member={id:uid(),no:S.counters.member++,name,mobile:val('ae-mobile'),shares,
+  const newNo=Math.max(S.counters.member||1,Math.max(0,...S.members.map(m=>+m.no||0))+1);
+  S.counters.member=newNo+1;
+  member={id:uid(),no:newNo,name,mobile:val('ae-mobile'),shares,
    joinDate:today(),nominee:'',address:val('ae-address'),status:'active',photo:appEditPhoto||a.photo||''};
   S.members.push(member);
   Object.assign(a,{name,mobile:member.mobile,shares,address:member.address,photo:member.photo,status:'approved',memberId:member.id});
@@ -1428,11 +1430,15 @@ async function approveApplication(appId){
  const comment=val('ae-comment');
  if(comment)pushMessage(a.userId,'info','সুপার অ্যাডমিনের মেসেজ',comment,{});
  save();
- let linked=true;
- if(ONLINE){try{const r=await api('/rest/v1/profiles?id=eq.'+a.userId,{method:'PATCH',
+ let linked=true,synced=true;
+ if(ONLINE){
+  synced=await flushSync();
+  try{const r=await api('/rest/v1/profiles?id=eq.'+a.userId,{method:'PATCH',
    body:JSON.stringify({role:'member',status:'approved',member_id:member.id,name,photo:member.photo||null})});
   linked=r.ok}catch(e){linked=false}}
- toast(linked?'সদস্য অনুমোদিত হয়েছে':'সদস্য হয়েছে, তবে হিসাব যুক্ত হয়নি — আবার অনুমোদনে চাপ দিন');
+ toast(!synced?'সদস্য তালিকায় যোগ হয়েছে, সার্ভারে পাঠানো বাকি — ইন্টারনেট এলে নিজে যাবে'
+  :linked?'সদস্য তালিকায় যোগ হয়েছে'
+  :'সদস্য হয়েছে, তবে হিসাব যুক্ত হয়নি — আবার অনুমোদনে চাপ দিন');
  welcomeSheet(member)
  }catch(e){toast('অনুমোদন হয়নি। '+friendlyError(e,'আবার চেষ্টা করুন'))}
  finally{approvingApp=false}}
@@ -1445,7 +1451,8 @@ async function rejectApplication(appId){
   pushMessage(a.userId,'rejected','আবেদন বাতিল হয়েছে',
    comment||'দুঃখিত, আপনার সদস্য আবেদনটি এই মুহূর্তে অনুমোদন করা যায়নি। সুপার অ্যাডমিনের সঙ্গে যোগাযোগ করুন।',{});
   save();
-  if(ONLINE){try{await api('/rest/v1/profiles?id=eq.'+a.userId,{method:'PATCH',
+  if(ONLINE){await flushSync();
+   try{await api('/rest/v1/profiles?id=eq.'+a.userId,{method:'PATCH',
    body:JSON.stringify({status:'rejected'})})}catch(e){}}
   toast('আবেদন বাতিল হয়েছে');render()
   }catch(e){toast('বাতিল হয়নি। '+friendlyError(e,'আবার চেষ্টা করুন'));render()}})}
@@ -1527,7 +1534,7 @@ function waDepComment(depAppId){
  const text=val('de-comment')||('আসসালামু আলাইকুম '+m.name+', '+set().orgName+' থেকে বলছি। আপনার জমার আবেদনের বিষয়ে।');
  window.open(waLink(m.mobile,text),'_blank')}
 let approvingDep=false;
-function approveDepApp(depAppId){
+async function approveDepApp(depAppId){
  if(approvingDep)return;approvingDep=true;
  try{
  const a=S.depApps.find(x=>x.id===depAppId);
@@ -1541,12 +1548,15 @@ function approveDepApp(depAppId){
  S.deposits.push(dep);
  Object.assign(a,{amount,forMonth:dep.forMonth,date:dep.date,method:dep.method,
   bankName:dep.bankName,fromNumber:dep.fromNumber,txid:dep.txid,note:dep.note,
-  status:'approved',depositId:dep.id});
+  status:'approved',depositId:dep.id,receiptNo:dep.receiptNo});
  pushMessage(a.memberId,'deposit','জমা হয়েছে — '+taka(amount),
   'রসিদ '+bn(dep.receiptNo)+' · '+monthLabel(dep.forMonth)+' · '+methodLabel(dep),{depositId:dep.id});
  const comment=val('de-comment');
  if(comment)pushMessage(a.memberId,'info','সুপার অ্যাডমিনের মেসেজ',comment,{});
- save();toast('জমা হয়েছে');location.hash='#/receipt/'+dep.id;render()
+ save();
+ const synced=ONLINE?await flushSync():true;
+ toast(synced?'জমা হয়েছে':'জমা হয়েছে, সার্ভারে পাঠানো বাকি — ইন্টারনেট এলে নিজে যাবে');
+ location.hash='#/receipt/'+dep.id;render()
  }catch(e){toast('জমা হয়নি। '+friendlyError(e,'আবার চেষ্টা করুন'))}
  finally{approvingDep=false}}
 function rejectDepApp(depAppId){
@@ -1974,14 +1984,64 @@ const COLS={members:'members',deposits:'deposits',entries:'transactions',investm
  loans:'qard_loans',notices:'notices',bin:'recycle_bin',
  applications:'applications',depApps:'deposit_applications',messages:'messages'};
 const NEW_TABLES=['applications','depApps','messages'];
+const SNAP_KEY='ukhuwah-snapshot-v1';
+function hashStr(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;
+ return str.length+':'+h.toString(36)}
+const recHash=r=>hashStr(JSON.stringify(r));
 function snapshot(){const snap={};
- for(const k of Object.keys(COLS)){snap[k]={};S[k].forEach(r=>snap[k][r.id]=JSON.stringify(r))}
- snap.heads=JSON.stringify(S.heads);
- const {pin,pinOn,...rest}=set();snap.settings=JSON.stringify({settings:rest,counters:S.counters,demo:S.demo});
+ for(const k of Object.keys(COLS)){snap[k]={};S[k].forEach(r=>snap[k][r.id]=recHash(r))}
+ snap.heads=hashStr(JSON.stringify(S.heads));
+ const {pin,pinOn,...rest}=set();
+ snap.settings=hashStr(JSON.stringify({settings:rest,counters:S.counters,demo:S.demo}));
  return snap}
-async function loadRemote(){
- if(!ONLINE||!session)return false;
+function persistSnapshot(){try{if(lastSnapshot)localStorage.setItem(SNAP_KEY,JSON.stringify(lastSnapshot))}catch(e){}}
+function restoreSnapshot(){try{const v=JSON.parse(localStorage.getItem(SNAP_KEY));
+ if(v&&typeof v==='object'){lastSnapshot=v;return true}}catch(e){}return false}
+function hasUnsynced(){if(!lastSnapshot)return false;
+ const snap=snapshot();
+ for(const k of Object.keys(COLS)){
+  const prev=lastSnapshot[k]||{};
+  for(const id of Object.keys(snap[k]))if(prev[id]!==snap[k][id])return true;
+  for(const id of Object.keys(prev))if(!snap[k][id])return true}
+ return lastSnapshot.heads!==snap.heads||lastSnapshot.settings!==snap.settings}
+/* অনুমোদিত আবেদনের সদস্য/জমা কোনো কারণে তালিকায় না থাকলে ফিরিয়ে আনা
+   (রিসাইকেল বিনে থাকলে নয় — সেটা ইচ্ছে করে মোছা) */
+function repairApproved(){
+ if(viewOnly()||isPending()||isRejected())return 0;
+ let fixed=0;
+ const binned=new Set(S.bin.map(b=>b.data&&b.data.id));
+ for(const a of S.applications){
+  if(a.status!=='approved'||!a.memberId)continue;
+  if(memberById(a.memberId)||binned.has(a.memberId))continue;
+  const no=Math.max(S.counters.member||1,Math.max(0,...S.members.map(m=>+m.no||0))+1);
+  const member={id:a.memberId,no,name:a.name,mobile:a.mobile||'',
+   shares:a.shares||1,joinDate:(a.date||today()),nominee:'',address:a.address||'',
+   status:'active',photo:a.photo||''};
+  S.members.push(member);
+  S.counters.member=Math.max(S.counters.member||1,member.no+1);fixed++}
+ for(const a of S.depApps){
+  if(a.status!=='approved'||!a.depositId)continue;
+  if(S.deposits.find(d=>d.id===a.depositId)||binned.has(a.depositId))continue;
+  if(!memberById(a.memberId))continue;
+  const dep={id:a.depositId,receiptNo:a.receiptNo||S.counters.receipt++,
+   memberId:a.memberId,forMonth:a.forMonth,amount:a.amount,date:a.date||today(),
+   method:a.method||'cash',bankName:a.bankName||'',fromNumber:a.fromNumber||'',
+   txid:a.txid||'',note:a.note||''};
+  S.deposits.push(dep);
+  S.counters.receipt=Math.max(S.counters.receipt||1,dep.receiptNo+1);fixed++}
+ return fixed}
+let loadRemotePromise=null;
+async function loadRemote(opts={}){
+ if(!ONLINE||!session||wiping)return false;
+ if(loadRemotePromise)return loadRemotePromise;
+ loadRemotePromise=(async()=>{
  try{
+  /* সার্ভারে না-পাঠানো স্থানীয় বদল থাকলে আগে পাঠাতে হবে —
+     নইলে সার্ভারের পুরনো তথ্য এসে নতুন সদস্য/জমা মুছে ফেলত */
+  if(pendingSync||syncing||hasUnsynced()){
+   const ok=await flushSync();
+   if(!ok||hasUnsynced()){setSyncStatus('offline');return false}}
+  const localBefore=S;
   const localPin=set().pin,localPinOn=set().pinOn;
   const fresh=defaultState();
   for(const [k,table] of Object.entries(COLS)){
@@ -1995,22 +2055,51 @@ async function loadRemote(){
    if(rows[0]?.value){fresh.settings={...fresh.settings,...rows[0].value.settings};
     fresh.counters={...fresh.counters,...rows[0].value.counters};fresh.demo=!!rows[0].value.demo}}
   fresh.settings.pin=localPin;fresh.settings.pinOn=localPinOn;
-  S=fresh;localStorage.setItem(KEY,JSON.stringify(S));
-  lastSnapshot=snapshot();
+  S=fresh;
+  /* আগের সংস্করণে snapshot ছিল না: ফোনে থাকা কিন্তু সার্ভারে না-থাকা
+     রেকর্ড (যেমন অনুমোদিত সদস্য) হারানো যাবে না, মিলিয়ে নেওয়া হয় */
+  let merged=0;
+  if(opts.mergeLocalOnly&&localBefore){
+   const freshBinned=new Set(fresh.bin.map(b=>b.data&&b.data.id));
+   for(const k of Object.keys(COLS)){
+    const ids=new Set(fresh[k].map(r=>r.id));
+    for(const r of (localBefore[k]||[]))
+     if(r&&r.id&&!ids.has(r.id)&&!freshBinned.has(r.id)){fresh[k].push(r);merged++}}
+   const maxNo=Math.max(0,...fresh.members.map(m=>+m.no||0));
+   fresh.counters.member=Math.max(fresh.counters.member||1,maxNo+1);
+   const maxRc=Math.max(0,...fresh.deposits.map(d=>+d.receiptNo||0));
+   fresh.counters.receipt=Math.max(fresh.counters.receipt||1,maxRc+1)}
+  lastSnapshot=snapshot();persistSnapshot();
+  const repaired=repairApproved();
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   fundSummary=null
+  if(merged||repaired){pendingSync=true;scheduleSync()}
   setSyncStatus(navigator.onLine?'online':'offline');return true;
- }catch(e){setSyncStatus('offline');return false}}
+ }catch(e){setSyncStatus('offline');return false}
+ })();
+ try{return await loadRemotePromise}finally{loadRemotePromise=null}}
 function scheduleSync(){if(wiping||!ONLINE||!session)return;pendingSync=true;setSyncStatus('syncing');
  clearTimeout(syncTimer);syncTimer=setTimeout(pushSync,600)}
+async function flushSync(){
+ clearTimeout(syncTimer);
+ if(wiping||!ONLINE||!session)return false;
+ if(hasUnsynced())pendingSync=true;
+ let guard=0;
+ while((pendingSync||syncing)&&guard++<50){
+  if(syncing){await new Promise(r=>setTimeout(r,120));continue}
+  const ok=await pushSync();
+  if(!ok)return false}
+ return !hasUnsynced()}
 async function pushSync(){
- if(wiping||syncing||!pendingSync)return;syncing=true;pendingSync=false;
+ if(wiping||syncing||!pendingSync)return !hasUnsynced();
+ syncing=true;pendingSync=false;let ok=true;
  try{
   const snap=snapshot(),prev=lastSnapshot||{};
   const allowed=viewOnly()||isPending()||isRejected()?NEW_TABLES:Object.keys(COLS);
   for(const [k,table] of Object.entries(COLS)){
    if(!allowed.includes(k))continue;
-   if(wiping){syncing=false;return}
-   const changed=S[k].filter(r=>!prev[k]||prev[k][r.id]!==JSON.stringify(r));
+   if(wiping){syncing=false;return false}
+   const changed=S[k].filter(r=>!prev[k]||prev[k][r.id]!==recHash(r));
    if(changed.length){
     const rows=changed.map(r=>({id:r.id,member_id:r.memberId||null,data:r,
      deleted_at:k==='bin'?new Date().toISOString():null}));
@@ -2022,7 +2111,7 @@ async function pushSync(){
     const chunk=removed.slice(i,i+100);
     const res=await api('/rest/v1/'+table+'?id=in.('+chunk.map(encodeURIComponent).join(',')+')',{method:'DELETE'});
     if(!res.ok)throw new Error(table)}}
-  if(wiping){syncing=false;return}
+  if(wiping){syncing=false;return false}
   if(allowed.length>NEW_TABLES.length&&prev.heads!==snap.heads){
    const rows=Object.entries(S.heads).map(([type,heads])=>({id:type,data:{type,heads}}));
    const res=await api('/rest/v1/heads?on_conflict=id',{method:'POST',
@@ -2034,9 +2123,12 @@ async function pushSync(){
     headers:{Prefer:'resolution=merge-duplicates'},
     body:JSON.stringify({key:'app',value:{settings:rest,counters:S.counters,demo:S.demo}})});
    if(!res.ok)throw new Error('settings')}
-  lastSnapshot=snap;setSyncStatus(navigator.onLine?'online':'offline');
- }catch(e){pendingSync=true;setSyncStatus('offline')}
- syncing=false;if(pendingSync&&navigator.onLine)scheduleSync()}
+  lastSnapshot=snap;persistSnapshot();
+  setSyncStatus(navigator.onLine?'online':'offline');
+ }catch(e){ok=false;pendingSync=true;setSyncStatus('offline')}
+ syncing=false;
+ if(pendingSync&&navigator.onLine&&ok)scheduleSync();
+ return ok}
 function setSyncStatus(st){
  let el=document.getElementById('sync-pill');
  if(!el){el=document.createElement('button');el.id='sync-pill';el.className='no-print';
@@ -2048,8 +2140,10 @@ function setSyncStatus(st){
 window.addEventListener('online',()=>{setSyncStatus('online');if(pendingSync)scheduleSync();else loadRemote().then(()=>render())});
 window.addEventListener('offline',()=>setSyncStatus('offline'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ONLINE&&session&&!$('#modal-root').innerHTML)loadRemote().then(ok=>{if(ok)render()})});
-setInterval(()=>{if(ONLINE&&session&&!document.hidden&&!$('#modal-root').innerHTML&&!pendingSync)
- loadRemote().then(ok=>{if(ok&&(location.hash.includes('inbox')||location.hash.includes('home')||isPending()))render()})},60000);
+setInterval(()=>{if(!(ONLINE&&session&&!document.hidden&&!$('#modal-root').innerHTML&&!pendingSync))return;
+ const before=hashStr(JSON.stringify(snapshot()));
+ loadRemote().then(ok=>{if(ok&&(hashStr(JSON.stringify(snapshot()))!==before&&
+  /inbox|home|members|deposits/.test(location.hash)||isPending()))render()})},60000);
 /* ---------- login ---------- */
 let recoveryTokens=null;
 function viewLogin(mode='login'){
@@ -2388,7 +2482,9 @@ function animateDashboard(){
   return}
  if(ONLINE&&session){
   $('#app').innerHTML='<div class="wrap"><div class="skel" style="height:64px;margin-bottom:12px"></div><div class="skel" style="height:190px;margin-bottom:12px"></div><div class="skel" style="height:130px"></div></div>';
-  await loadProfile().catch(()=>{});await loadRemote()}
+  await loadProfile().catch(()=>{});
+  const hadSnapshot=restoreSnapshot();
+  await loadRemote({mergeLocalOnly:!hadSnapshot})}
  render();
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
