@@ -57,7 +57,7 @@ cal:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M
 download:'<path d="M12 4v11m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/>',
 lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 mail:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>',
-finger:'<path d="M12 11a3 3 0 0 1 3 3c0 2.5-.5 4.5-1 6.5"/><path d="M9 14c0 3-.3 5-1 7"/><path d="M12 8a6 6 0 0 1 6 6c0 2-.2 4-.6 6"/><path d="M6 14c0 1.8-.2 3.4-.6 5"/><path d="M12 5a9 9 0 0 1 9 9"/><path d="M3.6 10.5A9 9 0 0 1 12 5"/>',
+finger:'<path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M21.8 16c.2-2 .13-5.35 0-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/>',
 check2:'<path d="m4.5 12.5 5 5 10-11"/>',
 wa:'<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M9.2 8.8c.2 3.2 2.8 5.8 6 6l1.3-1.8-2.7-1.2-1 .9a6.4 6.4 0 0 1-2-2l.9-1-1.2-2.7z"/>',
 user:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5"/>'};
@@ -127,7 +127,21 @@ if(!S.settings)S=defaultState();
 {const d=defaultState();S.settings={...d.settings,...S.settings,accounts:{...d.settings.accounts,...(S.settings.accounts||{})}};
 ['members','deposits','entries','investments','invTx','distributions','profitLedger','loans','notices','bin','applications','depApps','messages'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
 S.heads={...d.heads,...(S.heads||{})};S.counters={...d.counters,...(S.counters||{})}}
-function save(forceAll){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){try{toast('ফোনে জায়গা কম — তথ্য সার্ভারে পাঠানো হচ্ছে')}catch(_){}}
+/* পুরনো ফাঁকা নম্বর (১২, ১৩…) থাকলে শুরুতেই ১..N করে নেওয়া হয় —
+   renumberMembers নিচে সংজ্ঞায়িত, তাই প্রথম render-এর আগেই ডাকা হয় init-এ */
+/* সদস্য নম্বর সবসময় ১..N — যতজন সদস্য, নম্বর তত পর্যন্তই।
+   টেস্ট সদস্য মুছলে ফাঁক বন্ধ হয়ে যায়, নতুন সদস্য পায় N+1। */
+function renumberMembers(){
+ const sorted=[...S.members].sort((a,b)=>
+  String(a.joinDate||'').localeCompare(String(b.joinDate||''))
+  ||(+a.no||9999)-(+b.no||9999)
+  ||String(a.id).localeCompare(String(b.id)));
+ let changed=false;
+ sorted.forEach((m,i)=>{if(m.no!==i+1){m.no=i+1;changed=true}});
+ const next=S.members.length+1;
+ if(S.counters.member!==next){S.counters.member=next;changed=true}
+ return changed}
+function save(forceAll){renumberMembers();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){try{toast('ফোনে জায়গা কম — তথ্য সার্ভারে পাঠানো হচ্ছে')}catch(_){}}
  /* forceAll হলেও আগের snapshot মুছা যাবে না — নইলে কোন রেকর্ড মুছেছে তা বোঝা যায় না,
     সার্ভারে DELETE-ই যেত না আর পুরনো তথ্য আবার ফিরে আসত */
  if(typeof scheduleSync==='function')scheduleSync()}
@@ -298,36 +312,57 @@ async function verifyFinger(){
   challenge:randBytes(32),rpId:location.hostname,timeout:60000,userVerification:'required',
   allowCredentials:[{type:'public-key',id:unb64u(rec.credId),transports:['internal']}]}});
  return !!cred&&b64u(cred.rawId)===rec.credId}
-let pinEntry='',pinStep=0,pinFirst='',fingerAutoTried=false,fingerBusy=false;
-function unlockNow(){pinEntry='';pinStep=0;fingerAutoTried=false;sessionStorage.setItem('unlocked','1');render()}
+let pinEntry='',pinStep=0,pinFirst='',fingerAutoTried=false,fingerBusy=false,pinMode=false,lockSuccess=false;
+function unlockNow(){pinEntry='';pinStep=0;pinMode=false;lockSuccess=false;fingerAutoTried=false;sessionStorage.setItem('unlocked','1');render()}
+function showPinPad(){pinMode=true;pinEntry='';viewLock()}
+function hidePinPad(){pinMode=false;pinEntry='';viewLock()}
+function lockTap(e){
+ if(!fingerOn()||pinMode||fingerBusy||lockSuccess)return;
+ if(e.target.closest('button,a,input,select,textarea'))return;
+ fingerUnlock()}
 function viewLock(){
  const finger=fingerOn(),pin=set().pin,first=!pin&&!finger;
- $('#app').innerHTML=`<div class="lock">
+ const showPad=first||pinMode||!finger;
+ $('#app').innerHTML=`<div class="lock" onclick="lockTap(event)">
  <img src="icon-512.png" alt="">
- <h1>${esc(set().orgName)}</h1><div class="ar">${esc(set().arabicName)}</div>
- <p>${first?(pinStep===0?'প্রথমে পিন সেট করুন (৪ সংখ্যা)':'আবার একই পিন দিন'):finger?'ফিঙ্গারপ্রিন্ট দিন অথবা পিন দিন':'পিন দিন'}</p>
- ${finger?`<button class="finger-btn" id="finger-btn" onclick="fingerUnlock()" aria-label="ফিঙ্গারপ্রিন্ট দিয়ে খুলুন">${icon('finger',46)}</button>
-`:''}
- ${pin||first?`<div class="pin-dots">${[0,1,2,3].map(i=>`<i class="${pinEntry.length>i?'full':''}"></i>`).join('')}</div>
+ <h1>${esc(set().orgName)}</h1>
+ ${lockSuccess?`<div class="finger-wrap ok"><span class="finger-ring"></span><span class="finger-ring r2"></span>
+  <button class="finger-btn ok" aria-label="খুলেছে">${icon('check2',52)}</button></div>
+  <p class="lock-label">খুলেছে</p>`
+ :finger&&!showPad?`<div class="finger-wrap"><span class="finger-ring"></span><span class="finger-ring r2"></span>
+  <button class="finger-btn" id="finger-btn" onclick="fingerUnlock()" aria-label="ফিঙ্গারপ্রিন্ট দিন">${icon('finger',58)}</button></div>
+  <p class="lock-label">ফিঙ্গারপ্রিন্ট দিন</p>`
+ :`<p class="lock-label">${first?(pinStep===0?'পিন সেট করুন':'আবার পিন দিন'):'পিন দিন'}</p>`}
+ ${showPad&&!lockSuccess?`<div class="pin-dots">${[0,1,2,3].map(i=>`<i class="${pinEntry.length>i?'full':''}"></i>`).join('')}</div>
  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button onclick="pinPress('${n}')">${bn(n)}</button>`).join('')}
- ${ONLINE?'<button class="fn" onclick="logout()">লগআউট</button>':'<span></span>'}
+ <span></span>
  <button onclick="pinPress('0')">${bn(0)}</button>
- <button class="fn" onclick="pinPress('del')">মুছুন</button></div>`
- :`<div class="btnrow" style="justify-content:center">${ONLINE?'<button class="btn soft" onclick="logout()">লগআউট</button>':''}</div>`}
- <div id="pin-err" class="err"></div></div>`;
- if(finger&&!fingerAutoTried){fingerAutoTried=true;setTimeout(()=>fingerUnlock(true),400)}}
+ <button class="fn" onclick="pinPress('del')">মুছুন</button></div>`:''}
+ <div id="pin-err" class="err lock-err"></div>
+ <div class="lock-links">
+ ${finger&&pin&&!showPad&&!lockSuccess?'<button class="lock-link" onclick="showPinPad()">পিন দিয়ে খুলুন</button>':''}
+ ${finger&&showPad&&!first?'<button class="lock-link" onclick="hidePinPad()">ফিঙ্গারপ্রিন্ট দিয়ে খুলুন</button>':''}
+ ${ONLINE&&!lockSuccess?'<button class="lock-link" onclick="logout()">লগআউট</button>':''}
+ </div></div>`;
+ /* অ্যাপ খোলার সঙ্গে সঙ্গেই একবারই ফিঙ্গারপ্রিন্টের জানালা — দেরি নয়, বারবার নয় */
+ if(finger&&!showPad&&!fingerAutoTried&&!lockSuccess){
+  fingerAutoTried=true;
+  requestAnimationFrame(()=>fingerUnlock(true))}}
 async function fingerUnlock(auto){
- if(fingerBusy)return;fingerBusy=true;
+ if(fingerBusy||lockSuccess)return;fingerBusy=true;
  const btn=document.getElementById('finger-btn');if(btn)btn.classList.add('busy');
  try{
-  if(await verifyFinger()){fingerBusy=false;unlockNow();return}
+  if(await verifyFinger()){
+   fingerBusy=false;lockSuccess=true;viewLock();
+   setTimeout(unlockNow,320);return}
   throw new Error('mismatch');
  }catch(e){
   fingerBusy=false;
   const b=document.getElementById('finger-btn');if(b)b.classList.remove('busy');
   const err=document.getElementById('pin-err');
-  if(err&&!auto)err.textContent='ফিঙ্গারপ্রিন্ট মেলেনি। আবার চেষ্টা করুন অথবা পিন দিন';
-  else if(err)err.textContent='ফিঙ্গারপ্রিন্টে চাপ দিন অথবা পিন দিন'}}
+  /* ব্রাউজার নিজে থেকে জানালা না খুললে (চাপ ছাড়া অনুমতি নেই)
+     কোনো ভুল লেখা নয় — স্ক্রিনে যেকোনো জায়গায় চাপ দিলেই খুলবে */
+  if(err&&!auto)err.textContent='ফিঙ্গারপ্রিন্ট মেলেনি। আবার চেষ্টা করুন'}}
 function pinPress(k){
  if(k==='del')pinEntry=pinEntry.slice(0,-1);else if(pinEntry.length<4)pinEntry+=k;
  if(pinEntry.length===4){
@@ -450,7 +485,7 @@ function viewMembers(){
  <div class="searchbar">${icon('search',19)}<input placeholder="নাম, নম্বর বা মোবাইল খুঁজুন" value="${esc(memberQuery)}" oninput="memberQuery=this.value;memberShow=50;viewMembers();const i=document.querySelector('.searchbar input');i.focus();i.setSelectionRange(i.value.length,i.value.length)">${memberQuery?'<button class="clear" onclick="memberQuery=\'\';viewMembers()">×</button>':''}</div>
  <div class="card flush">${list.length?list.slice(0,memberShow).map(m=>{const d=memberDue(m);return `<a class="row member-row" href="#/member/${m.id}">
   ${avaHtml(m)}
-  <div style="flex:1;min-width:0"><div class="nm">${esc(m.name)}${m.status==='left'?' <span class="badge grey">ছেড়েছেন</span>':''}</div>
+  <div style="flex:1;min-width:0"><div class="nm">${esc(m.name)}${m.isAdminMember?' <span class="badge ok">সুপার অ্যাডমিন</span>':''}${m.status==='left'?' <span class="badge grey">ছেড়েছেন</span>':''}</div>
   <div class="sm">সদস্য ${bn(m.no)} · ${bn(m.shares)} শেয়ার</div></div>
   <div class="amt">${d.due?`<span style="color:var(--rose-ink)">${taka(d.due)}</span> <span class="badge due">বাকি</span>`:`<span class="badge ok">পরিশোধিত</span>`}</div>
 </a>`}).join(''):emptyState('কোনো সদস্য নেই',viewOnly()?'':`<button class="btn sm" onclick="memberForm()">${icon('plus',15)} নতুন সদস্য</button>`)}
@@ -490,7 +525,7 @@ function viewProfile(memberId){
  const roleTxt=isSuper()?'সুপার অ্যাডমিন':profile?.role==='cashier'?'ক্যাশিয়ার':'সদস্য';
  const photo=own?(profile?.photo||(isSuper()?set().adminPhoto:'')||m?.photo||''):(m?.photo||'');
  const dispName=own?(profile?.name||m?.name||set().adminName||roleTxt):m.name;
- let inner=`${pageHead(own?'আমার প্রোফাইল':'সদস্যের প্রোফাইল',(!own&&!viewOnly())?rowActions(`memberForm('${memberId}')`,`askBinDelete('member','${memberId}','${esc(m.name)}')`):'')}
+ let inner=`${pageHead(own?'আমার প্রোফাইল':'সদস্যের প্রোফাইল',(!own&&!viewOnly())?rowActions(`memberForm('${memberId}')`,`askBinDelete('member','${memberId}','${esc(m.name)}')`):(own&&m&&!viewOnly()?`<button class="iconbtn" onclick="memberForm('${m.id}')" aria-label="সম্পাদনা">${icon('edit',17)}</button>`:''))}
  <div class="card profile-card">
   <div class="profile-photo">${photo?`<img src="${photo}" alt="">`:`<span>${esc([...String(dispName).trim()][0]||'স')}</span>`}
   ${isOwnProfile?`<button class="photo-edit" onclick="pickPhoto('own-photo')" aria-label="ছবি বদলান">${icon('edit',15)}</button>`:''}</div>
@@ -1421,7 +1456,7 @@ async function approveApplication(appId){
   S.counters.member=newNo+1;
   member={id:uid(),no:newNo,name,mobile:val('ae-mobile'),shares,
    joinDate:today(),nominee:'',address:val('ae-address'),status:'active',photo:appEditPhoto||a.photo||''};
-  S.members.push(member);
+  S.members.push(member);renumberMembers();
   Object.assign(a,{name,mobile:member.mobile,shares,address:member.address,photo:member.photo,status:'approved',memberId:member.id});
   pushMessage(a.userId,'approved','স্বাগতম! সদস্যপদ অনুমোদিত হয়েছে',
    name+' · সদস্য নং '+bn(member.no)+' · '+bn(shares)+' শেয়ার। এখন লগইন করে সব দেখতে পারবেন।',{memberId:member.id});
@@ -2030,6 +2065,41 @@ function repairApproved(){
   S.deposits.push(dep);
   S.counters.receipt=Math.max(S.counters.receipt||1,dep.receiptNo+1);fixed++}
  return fixed}
+/* সুপার অ্যাডমিন নিজেও স্বাভাবিক সদস্য — সদস্য তালিকায় থাকবেন।
+   হিসাব যুক্ত না থাকলে সদস্য রেকর্ড তৈরি/যুক্ত করে দেওয়া হয়, একবারই। */
+function ensureAdminMember(){
+ if(!ONLINE||!profile||profile.role!=='admin')return 0;
+ let changed=0;
+ let m=profile.member_id?memberById(profile.member_id):null;
+ if(!m)m=S.members.find(x=>x.isAdminMember||x.userId===profile.id
+  ||(profile.email&&x.email&&x.email===profile.email))||null;
+ if(!m){ /* বিনে থাকলে সেখান থেকে ফিরিয়ে আনা হয়, জমাসহ */
+  const bi=S.bin.findIndex(b=>b.kind==='member'&&b.data
+   &&(b.data.isAdminMember||b.data.userId===profile.id
+    ||(profile.email&&b.data.email===profile.email)));
+  if(bi>=0){const b=S.bin[bi];S.bin.splice(bi,1);m=b.data;S.members.push(m);
+   Object.entries(b.extra||{}).forEach(([k,arr])=>{
+    if(Array.isArray(arr)&&S[k])S[k].push(...arr)});changed++}}
+ if(!m){
+  m={id:uid(),no:S.members.length+1,
+   name:profile.name||set().adminName||'সুপার অ্যাডমিন',
+   mobile:profile.mobile||'',shares:1,joinDate:today(),nominee:'',address:'',
+   status:'active',photo:profile.photo||set().adminPhoto||'',
+   isAdminMember:true,userId:profile.id,email:profile.email||''};
+  S.members.push(m);changed++}
+ if(!m.isAdminMember){m.isAdminMember=true;changed++}
+ if(m.userId!==profile.id){m.userId=profile.id;changed++}
+ if(profile.email&&m.email!==profile.email){m.email=profile.email;changed++}
+ if((!m.name||m.name==='সুপার অ্যাডমিন')&&(profile.name||set().adminName)){
+  m.name=profile.name||set().adminName;changed++}
+ if(!m.photo&&(profile.photo||set().adminPhoto)){
+  m.photo=profile.photo||set().adminPhoto;changed++}
+ if(m.status!=='active'){m.status='active';m.leftDate='';changed++}
+ if(profile.member_id!==m.id){
+  profile.member_id=m.id;changed++;
+  api('/rest/v1/profiles?id=eq.'+profile.id,{method:'PATCH',
+   body:JSON.stringify({member_id:m.id})}).catch(()=>{})}
+ return changed}
 let loadRemotePromise=null;
 async function loadRemote(opts={}){
  if(!ONLINE||!session||wiping)return false;
@@ -2071,9 +2141,11 @@ async function loadRemote(opts={}){
    fresh.counters.receipt=Math.max(fresh.counters.receipt||1,maxRc+1)}
   lastSnapshot=snapshot();persistSnapshot();
   const repaired=repairApproved();
+  const adminFixed=ensureAdminMember();
+  const renumbered=renumberMembers();
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   fundSummary=null
-  if(merged||repaired){pendingSync=true;scheduleSync()}
+  if(merged||repaired||adminFixed||renumbered){pendingSync=true;scheduleSync()}
   setSyncStatus(navigator.onLine?'online':'offline');return true;
  }catch(e){setSyncStatus('offline');return false}
  })();
@@ -2472,7 +2544,9 @@ function animateDashboard(){
  const step=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);
   el.textContent=money(target*e);if(k<1)requestAnimationFrame(step)};
  el.textContent=money(0);requestAnimationFrame(step)}
+let bootLoading=false;
 (async function init(){
+ renumberMembers();
  const hp=new URLSearchParams(location.hash.replace(/^#/,''));
  if(hp.get('type')==='recovery'&&hp.get('access_token')){
   recoveryTokens={access_token:hp.get('access_token'),refresh_token:hp.get('refresh_token')};
@@ -2481,10 +2555,18 @@ function animateDashboard(){
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   return}
  if(ONLINE&&session){
-  $('#app').innerHTML='<div class="wrap"><div class="skel" style="height:64px;margin-bottom:12px"></div><div class="skel" style="height:190px;margin-bottom:12px"></div><div class="skel" style="height:130px"></div></div>';
+  /* লক থাকলে সবার আগে লক স্ক্রিন — তথ্য লোডের অপেক্ষা নয়,
+     ফিঙ্গারপ্রিন্টের জানালা সঙ্গে সঙ্গে আসে; তথ্য পেছনে লোড হয় */
+  const locked=lockEnabled()&&sessionStorage.getItem('unlocked')!=='1';
+  if(locked)viewLock();
+  else $('#app').innerHTML='<div class="wrap"><div class="skel" style="height:64px;margin-bottom:12px"></div><div class="skel" style="height:190px;margin-bottom:12px"></div><div class="skel" style="height:130px"></div></div>';
+  bootLoading=true;
   await loadProfile().catch(()=>{});
   const hadSnapshot=restoreSnapshot();
-  await loadRemote({mergeLocalOnly:!hadSnapshot})}
+  await loadRemote({mergeLocalOnly:!hadSnapshot});
+  bootLoading=false;
+  if(locked&&sessionStorage.getItem('unlocked')!=='1'){
+   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});return}}
  render();
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
