@@ -36,6 +36,7 @@ users:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.
 wallet:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><circle cx="16.8" cy="14.8" r="1.1" fill="currentColor" stroke="none"/>',
 chart:'<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',
+check:'<path d="m4.5 12.5 5 5 10-11"/>',
 bell:'<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>',
 clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
 receipt:'<path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/>',
@@ -198,7 +199,11 @@ function friendlyError(e,fallback){
  if(/failed to fetch|network|load failed/i.test(m))return 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। সংযোগ দেখে আবার চেষ্টা করুন';
  return fallback||'সমস্যা হয়েছে। আবার চেষ্টা করুন'}
 function toast(msg){$('#toast-root').innerHTML=`<div class="toast">${esc(msg)}</div>`;setTimeout(()=>$('#toast-root').innerHTML='',2600)}
-function openSheet(html){const p=document.getElementById('sync-pill');if(p)p.style.display='none';$('#modal-root').innerHTML=`<div class="overlay" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="grab"></div>${html}</div></div>`}
+function openSheet(html){const p=document.getElementById('sync-pill');if(p)p.style.display='none';
+ /* শিট খোলা অবস্থায় ব্যাক চাপলে আগে শিট বন্ধ হবে, পেজ বদলাবে না */
+ if(!$('#modal-root').innerHTML&&typeof history!=='undefined')
+  try{history.pushState({ukhSheet:1},'',location.href)}catch(e){}
+ $('#modal-root').innerHTML=`<div class="overlay" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="grab"></div>${html}</div></div>`}
 function closeSheet(){$('#modal-root').innerHTML='';const p=document.getElementById('sync-pill');if(p&&typeof ONLINE!=='undefined'&&ONLINE&&session)p.style.display='block'}
 function confirmBox(title,body,okLabel,onOk){
  openSheet(`<h3>${esc(title)}</h3>${body?`<p style="color:#55655a;font-size:14.5px;line-height:1.7">${esc(body)}</p>`:''}
@@ -236,10 +241,10 @@ function shell(active,inner){return `<div class="wrap">${inner}</div>${bottomNav
 function download(name,content,type='text/csv;charset=utf-8'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 const csvCell=v=>`"${String(v??'').replace(/"/g,'""')}"`;
 /* ---------- recycle bin ---------- */
-const BIN_KINDS={member:'সদস্য',deposit:'জমা',entry:'আয়-ব্যয়',investment:'বিনিয়োগ',invTx:'লাভ/ক্ষতি',distribution:'লাভ বণ্টন',loan:'করযে হাসানা',repayment:'করয ফেরত',notice:'নোটিশ/সভা',head:'খাত'};
+const BIN_KINDS={member:'সদস্য',deposit:'জমা',entry:'আয়-ব্যয়',investment:'বিনিয়োগ',invTx:'লাভ/ক্ষতি',distribution:'লাভ বণ্টন',loan:'করযে হাসানা',repayment:'করয ফেরত',notice:'নোটিশ/সভা',head:'খাত',message:'মেসেজ'};
 function toBin(kind,label,detail,data,extra={}){S.bin.unshift({id:uid(),kind,label,detail,deletedAt:today(),data,extra});save()}
 function binDelete(kind,id){
- const lists={member:'members',deposit:'deposits',entry:'entries',investment:'investments',invTx:'invTx',distribution:'distributions',loan:'loans',notice:'notices'};
+ const lists={member:'members',deposit:'deposits',entry:'entries',investment:'investments',invTx:'invTx',distribution:'distributions',loan:'loans',notice:'notices',message:'messages'};
  const list=S[lists[kind]];const i=list.findIndex(x=>x.id===id);if(i<0)return;
  const item=list[i];let label=BIN_KINDS[kind],detail='';
  if(kind==='member'){label=item.name;detail='সদস্য '+bn(item.no)+' · '+bn(item.shares)+' শেয়ার'}
@@ -250,6 +255,7 @@ function binDelete(kind,id){
  if(kind==='distribution'){label='লাভ বণ্টন — '+taka(item.total);detail=dateLabel(item.date)}
  if(kind==='loan'){const m=memberById(item.memberId);label=(m?m.name:'সদস্য')+' — '+taka(item.amount);detail=dateLabel(item.date)}
  if(kind==='notice'){label=item.title;detail=(item.type==='meeting'?'সভা':'নোটিশ')+' · '+dateLabel(item.date)}
+ if(kind==='message'){label=item.title;detail=dateLabel(item.date)}
  list.splice(i,1);
  /* related records travel with the item so restore is complete */
  let extra={};
@@ -261,7 +267,7 @@ function binDelete(kind,id){
  toBin(kind,label,detail,item,extra);save();toast('রিসাইকেল বিনে পাঠানো হয়েছে');render()}
 function askBinDelete(kind,id,title){confirmBox('ডিলিট করবেন?',title+' রিসাইকেল বিনে যাবে। সেখান থেকে ফিরিয়ে আনা যাবে।','ডিলিট',()=>binDelete(kind,id))}
 function restoreBin(binId){const i=S.bin.findIndex(b=>b.id===binId);if(i<0)return;const b=S.bin[i];
- const lists={member:'members',deposit:'deposits',entry:'entries',investment:'investments',invTx:'invTx',distribution:'distributions',loan:'loans',notice:'notices'};
+ const lists={member:'members',deposit:'deposits',entry:'entries',investment:'investments',invTx:'invTx',distribution:'distributions',loan:'loans',notice:'notices',message:'messages'};
  if(b.kind==='head'){if(!S.heads[b.extra.headType].includes(b.data))S.heads[b.extra.headType].push(b.data)}
  else if(b.kind==='repayment'){const l=S.loans.find(x=>x.id===b.extra.loanId);if(l)l.repayments.push(b.data)}
  else{S[lists[b.kind]].push(b.data);
@@ -430,10 +436,10 @@ function memberSelfView(){
  ${deps.length?deps.map(x=>`<div class="row"><div><div class="nm">${taka(x.amount)}</div><div class="sm">রসিদ ${bn(x.receiptNo)} · ${monthLabel(x.forMonth)}</div></div><div class="amt"><div class="sm">${dateLabel(x.date)}</div></div></div>`).join(''):emptyState('কোনো জমা নেই')}
  <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বন্ধ করুন</button></div>`)}
 /* ---------- dashboard ---------- */
-function dueRow(m){const d=memberDue(m);return `<div class="row">
+function dueRow(m){const d=memberDue(m);return `<a class="row" href="#/member/${m.id}">
  ${avaHtml(m)}
  <div><div class="nm">${esc(m.name)}</div><div class="sm">সদস্য ${bn(m.no)}</div></div>
- <div class="amt">${taka(d.due)}<br><span class="badge due">বাকি</span></div></div>`}
+ <div class="amt">${taka(d.due)}<br><span class="badge due">বাকি</span></div></a>`}
 function viewHome(){
  const ym=thisMonth(),target=totalShares()*+set().perShare,collected=collectedFor(ym);
  const pct=target?Math.min(100,Math.round(collected/target*100)):0;
@@ -687,9 +693,10 @@ function viewDue(){
  <div class="tile rose"><div class="lab">মোট বকেয়া</div><div class="big">${money(totalDue())}</div></div>
  <div class="tile peach"><div class="lab">বকেয়া সদস্য</div><div class="big">${bn(list.length)} জন</div></div></div>
  <div class="card flush">${list.length?list.map(({m,d})=>`<div class="row wrap2">
+  <a href="#/member/${m.id}" style="flex:1;min-width:0;display:flex;gap:12px;align-items:center;color:inherit">
   ${avaHtml(m)}
   <div style="flex:1;min-width:0"><div class="nm">${esc(m.name)}</div>
-  <div class="sm">${bn(d.monthsBehind)} মাস বাকি: ${d.dueMonths.map(x=>monthLabel(x.ym)).join(', ')}${set().lateFeeOn&&set().lateFee?' · বিলম্ব ফি '+taka(d.monthsBehind*+set().lateFee):''}</div></div>
+  <div class="sm">${bn(d.monthsBehind)} মাস বাকি: ${d.dueMonths.map(x=>monthLabel(x.ym)).join(', ')}${set().lateFeeOn&&set().lateFee?' · বিলম্ব ফি '+taka(d.monthsBehind*+set().lateFee):''}</div></div></a>
   <div class="actions due-actions"><span class="due-amt">${taka(d.due)}</span>
   ${m.mobile&&!viewOnly()?`<a class="iconbtn wa" target="_blank" href="${waLink(m.mobile,dueReminder(m))}" aria-label="WhatsApp">${icon('msg',17)}</a>`:''}
   ${viewOnly()?(profile?.member_id===m.id?`<a class="btn sm" href="#/depapp">জমার আবেদন</a>`:''):`<a class="btn sm" href="#/collect/${m.id}">জমা নিন</a>`}</div></div>`).join(''):emptyState('কারো বকেয়া নেই')}</div>`)}
@@ -1350,11 +1357,34 @@ function depAppRowHtml(a){
    <span class="nm ellipsis" style="display:block">${esc(m?m.name:(a.name||'সদস্য'))}</span>
    <span class="sm ellipsis" style="display:block">${esc((m&&m.address)||'—')}${(m&&m.mobile)?' · '+bn(m.mobile):''}</span></span>
   <span class="amt"><b>${taka(a.amount)}</b><br><span class="badge warn">জমার আবেদন</span>${un?'<span class="unread-dot"></span>':''}</span></button>`}
+let inboxSelect=null; /* null অথবা সিলেক্ট করা মেসেজ id-র Set — শুধু মেসেজ, আবেদন নয় */
+function inboxRowClick(id){
+ if(inboxSelect){inboxSelect.has(id)?inboxSelect.delete(id):inboxSelect.add(id);viewInbox();return}
+ openMessage(id)}
+function inboxLongPress(id){
+ if(!inboxSelect){inboxSelect=new Set([id]);viewInbox()}}
+function inboxSelectAll(){
+ const ids=myMessages().filter(m=>!(isAdmin()&&(m.type==='application'||m.type==='depapp'))).map(m=>m.id);
+ inboxSelect=new Set(inboxSelect&&inboxSelect.size===ids.length?[]:ids);viewInbox()}
+function inboxSelectCancel(){inboxSelect=null;viewInbox()}
+function deleteMessages(ids){
+ ids=[...ids].filter(id=>S.messages.some(m=>m.id===id));
+ if(!ids.length)return;
+ confirmBox('ডিলিট করবেন?',bn(ids.length)+'টি মেসেজ রিসাইকেল বিনে যাবে।','ডিলিট',()=>{
+  ids.forEach(id=>{const i=S.messages.findIndex(m=>m.id===id);if(i<0)return;
+   const m=S.messages.splice(i,1)[0];
+   S.bin.unshift({id:uid(),kind:'message',label:m.title,detail:dateLabel(m.date),deletedAt:today(),data:m,extra:{}})});
+  inboxSelect=null;save();toast('রিসাইকেল বিনে পাঠানো হয়েছে');render()})}
 function viewInbox(){
  const list=myMessages().filter(m=>!(isAdmin()&&(m.type==='application'||m.type==='depapp')));
  const pa=isAdmin()?pendingApps():[], pd=isAdmin()?pendingDepApps():[];
+ const sel=inboxSelect;
  $('#app').innerHTML=shell('home',`
  ${pageHead('ইনবক্স'+(unreadCount()?' ('+bn(unreadCount())+')':''))}
+ ${sel?`<div class="inbox-bar">
+  <button type="button" class="btn soft sm" onclick="inboxSelectAll()">সব সিলেক্ট</button>
+  <button type="button" class="btn danger sm" ${sel.size?'':'disabled'} onclick="deleteMessages(inboxSelect)">ডিলিট${sel.size?' ('+bn(sel.size)+')':''}</button>
+  <button type="button" class="btn soft sm" onclick="inboxSelectCancel()">বাতিল</button></div>`:''}
  ${pa.length?`<div class="sect"><h3>সদস্য আবেদন (${bn(pa.length)})</h3></div>
  <div class="card flush">${pa.map(appRowHtml).join('')}</div>`:''}
  ${pd.length?`<div class="sect"><h3>জমার আবেদন (${bn(pd.length)})</h3></div>
@@ -1362,12 +1392,25 @@ function viewInbox(){
  ${(pa.length||pd.length)&&list.length?`<div class="sect"><h3>মেসেজ</h3></div>`:''}
  <div class="card flush">${list.length?list.slice(0,100).map(m=>{
   const un=!(m.readBy||[]).includes(myUid());
-  return `<button type="button" class="row inbox-row ${un?'unread':''}" onclick="openMessage('${m.id}')">
+  const checked=sel&&sel.has(m.id);
+  return `<button type="button" class="row inbox-row msg-row ${un?'unread':''} ${checked?'selected':''}" data-mid="${m.id}" onclick="inboxRowClick('${m.id}')">
+  ${sel?`<span class="sel-box ${checked?'on':''}">${checked?icon('check',14):''}</span>`:''}
   <span class="ava" style="${un?'background:#dff2e9;color:var(--green)':'background:#f0ede2;color:#8a7a4a'}">${icon(MSG_ICON[m.type]||'msg',19)}</span>
   <span style="flex:1;min-width:0;text-align:left"><span class="nm">${esc(m.title)}</span>
   <span class="sm ellipsis" style="display:block">${esc(m.body||'')}</span></span>
   <span class="amt"><span class="sm nowrap">${dateLabel(m.date)}</span>${un?'<span class="unread-dot"></span>':''}</span></button>`}).join('')
-  :(pa.length||pd.length?'':emptyState('ইনবক্স খালি'))}</div>`)}
+  :(pa.length||pd.length?'':emptyState('ইনবক্স খালি'))}</div>`);
+ /* চেপে ধরে রাখলে সিলেক্ট মোড */
+ document.querySelectorAll('.msg-row').forEach(el=>{
+  let timer=null,fired=false;
+  const start=()=>{fired=false;timer=setTimeout(()=>{fired=true;inboxLongPress(el.dataset.mid)},500)};
+  const cancel=()=>clearTimeout(timer);
+  el.addEventListener('pointerdown',start);
+  el.addEventListener('pointerup',cancel);
+  el.addEventListener('pointerleave',cancel);
+  el.addEventListener('pointercancel',cancel);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  el.addEventListener('click',e=>{if(fired){e.stopImmediatePropagation();e.preventDefault();fired=false}},true)})}
 function markRelatedRead(type,key,val2){
  S.messages.forEach(m=>{if(m.type===type&&m[key]===val2&&!(m.readBy||[]).includes(myUid()))
   m.readBy=[...(m.readBy||[]),myUid()]});save()}
@@ -1394,7 +1437,8 @@ function openMessage(id){
  <div class="sm" style="margin-bottom:8px">${dateLabel(m.date)}</div>
  <p style="color:#44544a;font-size:15px;line-height:1.8;white-space:pre-wrap">${esc(m.body||'')}</p>
  ${action}
- <div class="btnrow"><button type="button" class="btn soft" onclick="closeSheet();render()">বন্ধ করুন</button></div>`)
+ <div class="btnrow"><button type="button" class="btn danger" onclick="closeSheet();deleteMessages(['${m.id}'])">${icon('trash',16)} ডিলিট</button>
+ <button type="button" class="btn soft" onclick="closeSheet();render()">বন্ধ করুন</button></div>`)
  }catch(e){toast('খোলা যায়নি। '+friendlyError(e,'আবার চেষ্টা করুন'))}}
 const pendingApps=()=>S.applications.filter(a=>a.status==='pending');
 const pendingDepApps=()=>S.depApps.filter(a=>a.status==='pending');
@@ -1975,6 +2019,12 @@ const CFG=window.UKHUWAH_CONFIG||{};
 const ONLINE=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey);
 let session=null,profile=null,fundSummary=null,syncTimer=null,syncing=false,pendingSync=false,lastSnapshot=null,wiping=false;
 try{session=JSON.parse(localStorage.getItem('ukhuwah-session'))}catch(e){}
+const PROFILE_KEY='ukhuwah-profile-v1';
+/* প্রোফাইল ফোনে সেভ থাকে — অ্যাপ খুললেই ক্যাশ থেকে পেজ, সার্ভারের অপেক্ষা নয় */
+try{const pc=JSON.parse(localStorage.getItem(PROFILE_KEY));
+ if(pc&&session&&pc.id===session.user.id)profile=pc}catch(e){}
+function cacheProfile(){try{if(profile)localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));
+ else localStorage.removeItem(PROFILE_KEY)}catch(e){}}
 const isAdmin=()=>!ONLINE||profile?.role==='admin';
 const isSuper=isAdmin;
 const isMemberRole=()=>ONLINE&&profile?.role==='member';
@@ -2003,17 +2053,22 @@ async function authRequest(path,body){
  return d}
 function setSession(d){session={access_token:d.access_token,refresh_token:d.refresh_token,user:d.user};
  localStorage.setItem('ukhuwah-session',JSON.stringify(session))}
-function logout(){session=null;profile=null;localStorage.removeItem('ukhuwah-session');
+function logout(){session=null;profile=null;localStorage.removeItem('ukhuwah-session');localStorage.removeItem(PROFILE_KEY);
  sessionStorage.removeItem('unlocked');location.hash='#/home';render()}
 async function loadProfile(){
+ if(!navigator.onLine)return; /* অফলাইনে ক্যাশের প্রোফাইলই চলবে */
+ try{
  const r=await api('/rest/v1/profiles?id=eq.'+session.user.id+'&select=*');
  const rows=r.ok?await r.json():[];
- profile=rows[0]||null;
+ if(rows[0]){profile=rows[0];cacheProfile();return}
+ if(!r.ok)return; /* সার্ভার সাড়া না দিলে ক্যাশ থাকে */
+ profile=null;
  if(!profile){ /* trigger normally creates it; fallback insert */
   await api('/rest/v1/profiles',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},
    body:JSON.stringify({id:session.user.id,email:session.user.email,name:'',role:'member',status:'pending'})});
   const r2=await api('/rest/v1/profiles?id=eq.'+session.user.id+'&select=*');
-  profile=(r2.ok?await r2.json():[])[0]||{role:'member',email:session.user.email}}}
+  profile=(r2.ok?await r2.json():[])[0]||{role:'member',email:session.user.email}
+  cacheProfile()}}catch(e){/* নেটওয়ার্ক ব্যর্থ — ক্যাশের প্রোফাইল থাকে */}}
 const COLS={members:'members',deposits:'deposits',entries:'transactions',investments:'investments',
  invTx:'investment_transactions',distributions:'profit_distributions',profitLedger:'profit_entries',
  loans:'qard_loans',notices:'notices',bin:'recycle_bin',
@@ -2096,13 +2151,14 @@ function ensureAdminMember(){
   m.photo=profile.photo||set().adminPhoto;changed++}
  if(m.status!=='active'){m.status='active';m.leftDate='';changed++}
  if(profile.member_id!==m.id){
-  profile.member_id=m.id;changed++;
+  profile.member_id=m.id;cacheProfile();changed++;
   api('/rest/v1/profiles?id=eq.'+profile.id,{method:'PATCH',
    body:JSON.stringify({member_id:m.id})}).catch(()=>{})}
  return changed}
 let loadRemotePromise=null;
 async function loadRemote(opts={}){
  if(!ONLINE||!session||wiping)return false;
+ if(!navigator.onLine){setSyncStatus('offline');return false}
  if(loadRemotePromise)return loadRemotePromise;
  loadRemotePromise=(async()=>{
  try{
@@ -2114,14 +2170,17 @@ async function loadRemote(opts={}){
   const localBefore=S;
   const localPin=set().pin,localPinOn=set().pinOn;
   const fresh=defaultState();
-  for(const [k,table] of Object.entries(COLS)){
-   const r=await api('/rest/v1/'+table+'?select=data');
-   if(!r.ok){if(NEW_TABLES.includes(k)){fresh[k]=[];continue}throw new Error(table)}
-   fresh[k]=(await r.json()).map(row=>row.data)}
-  const rh=await api('/rest/v1/heads?select=data');
-  if(rh.ok)(await rh.json()).forEach(row=>{if(row.data?.type)fresh.heads[row.data.type]=row.data.heads||[]});
-  const rs=await api('/rest/v1/settings?key=eq.app&select=value');
-  if(rs.ok){const rows=await rs.json();
+  /* সব টেবিল একসঙ্গে আনা হয় — একটার পর একটা অপেক্ষা নয় */
+  const [tableRows,rh,rs]=await Promise.all([
+   Promise.all(Object.entries(COLS).map(async([k,table])=>{
+    const r=await api('/rest/v1/'+table+'?select=data');
+    if(!r.ok){if(NEW_TABLES.includes(k))return[k,[]];throw new Error(table)}
+    return[k,(await r.json()).map(row=>row.data)]})),
+   api('/rest/v1/heads?select=data').catch(()=>null),
+   api('/rest/v1/settings?key=eq.app&select=value').catch(()=>null)]);
+  tableRows.forEach(([k,rows])=>fresh[k]=rows);
+  if(rh&&rh.ok)(await rh.json()).forEach(row=>{if(row.data?.type)fresh.heads[row.data.type]=row.data.heads||[]});
+  if(rs&&rs.ok){const rows=await rs.json();
    if(rows[0]?.value){fresh.settings={...fresh.settings,...rows[0].value.settings};
     fresh.counters={...fresh.counters,...rows[0].value.counters};fresh.demo=!!rows[0].value.demo}}
   fresh.settings.pin=localPin;fresh.settings.pinOn=localPinOn;
@@ -2150,7 +2209,9 @@ async function loadRemote(opts={}){
  }catch(e){setSyncStatus('offline');return false}
  })();
  try{return await loadRemotePromise}finally{loadRemotePromise=null}}
-function scheduleSync(){if(wiping||!ONLINE||!session)return;pendingSync=true;setSyncStatus('syncing');
+function scheduleSync(){if(wiping||!ONLINE||!session)return;pendingSync=true;
+ try{localStorage.setItem('ukhuwah-pending-sync','1')}catch(e){}
+ setSyncStatus(navigator.onLine?'syncing':'offline');
  clearTimeout(syncTimer);syncTimer=setTimeout(pushSync,600)}
 async function flushSync(){
  clearTimeout(syncTimer);
@@ -2196,6 +2257,7 @@ async function pushSync(){
     body:JSON.stringify({key:'app',value:{settings:rest,counters:S.counters,demo:S.demo}})});
    if(!res.ok)throw new Error('settings')}
   lastSnapshot=snap;persistSnapshot();
+  try{localStorage.removeItem('ukhuwah-pending-sync')}catch(e){}
   setSyncStatus(navigator.onLine?'online':'offline');
  }catch(e){ok=false;pendingSync=true;setSyncStatus('offline')}
  syncing=false;
@@ -2495,6 +2557,27 @@ function viewPurposePublic(){
  ${installButtonHtml()}
  </div>`}
 window.addEventListener('hashchange',render);
+/* ---------- ব্যাক বাটন ----------
+   ব্যাক = আগের পেজ; শিট খোলা থাকলে আগে শিট বন্ধ;
+   হোমে ব্যাক চাপলে বের হওয়ার আগে নিশ্চিতকরণ */
+let lastHash=location.hash,exitOk=false;
+const isHomeHash=()=>!location.hash||location.hash==='#/'||location.hash==='#/home';
+function pushGuard(){try{history.pushState({ukhGuard:1},'',location.href)}catch(e){}}
+window.addEventListener('hashchange',()=>{
+ const h=location.hash;
+ if(h!==lastHash){lastHash=h;if(isHomeHash()&&!exitOk)pushGuard()}});
+window.addEventListener('popstate',()=>{
+ if(exitOk)return;
+ if($('#modal-root').innerHTML){closeSheet();return}
+ if(isHomeHash()){
+  pushGuard();
+  confirmBox('আপনি কি অ্যাপ থেকে বের হতে চান?','','ওকে',()=>{
+   exitOk=true;
+   try{history.go(-2)}catch(e){}
+   setTimeout(()=>{try{window.close()}catch(e){}},350)});
+  return}
+ if(location.hash===lastHash){history.back();return}
+ lastHash=location.hash});
 let installPromptEvent=window.__installPrompt||null;
 let appInstalledFlag=!!window.__appInstalled;
 function isInstalledApp(){
@@ -2555,18 +2638,32 @@ let bootLoading=false;
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   return}
  if(ONLINE&&session){
-  /* লক থাকলে সবার আগে লক স্ক্রিন — তথ্য লোডের অপেক্ষা নয়,
-     ফিঙ্গারপ্রিন্টের জানালা সঙ্গে সঙ্গে আসে; তথ্য পেছনে লোড হয় */
+  /* তথ্য ফোনে সেভ থাকে — ক্যাশ থাকলে সঙ্গে সঙ্গে পেজ, লোডিং নয়।
+     সার্ভার থেকে হালনাগাদ পেছনে হয়, বদল থাকলে পেজ নিজে ঠিক হয়।
+     অফলাইনেও ক্যাশের তথ্য দিয়ে ঢুকে সব দেখা যায়। */
+  const hadSnapshot=restoreSnapshot();
+  const hadCache=!!profile||S.members.length>0||hadSnapshot;
   const locked=lockEnabled()&&sessionStorage.getItem('unlocked')!=='1';
   if(locked)viewLock();
+  else if(hadCache)render();
   else $('#app').innerHTML='<div class="wrap"><div class="skel" style="height:64px;margin-bottom:12px"></div><div class="skel" style="height:190px;margin-bottom:12px"></div><div class="skel" style="height:130px"></div></div>';
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(isHomeHash())pushGuard();
+  if(!navigator.onLine){setSyncStatus('offline');return}
   bootLoading=true;
+  const beforeProfile=JSON.stringify(profile||null);
+  const beforeHash=hashStr(JSON.stringify(snapshot()));
   await loadProfile().catch(()=>{});
-  const hadSnapshot=restoreSnapshot();
   await loadRemote({mergeLocalOnly:!hadSnapshot});
   bootLoading=false;
-  if(locked&&sessionStorage.getItem('unlocked')!=='1'){
-   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});return}}
+  /* অফলাইনে লেখা বাকি থাকলে এখন পাঠানো হয় */
+  if(hasUnsynced()||localStorage.getItem('ukhuwah-pending-sync'))scheduleSync();
+  const changed=JSON.stringify(profile||null)!==beforeProfile
+   ||hashStr(JSON.stringify(snapshot()))!==beforeHash;
+  if(changed&&!$('#modal-root').innerHTML
+   &&!(lockEnabled()&&sessionStorage.getItem('unlocked')!=='1'))render();
+  return}
  render();
+ if(isHomeHash())pushGuard();
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

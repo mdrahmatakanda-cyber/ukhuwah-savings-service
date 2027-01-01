@@ -1,4 +1,4 @@
-const CACHE = 'ukhuwah-v20';
+const CACHE = 'ukhuwah-v21';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'config.js',
   'manifest.webmanifest','solaiman-lipi.woff2','solaiman-lipi-bold.woff2', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 self.addEventListener('install', e => {
@@ -12,7 +12,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // API সবসময় নেটওয়ার্কে
   e.respondWith(
-    caches.match(e.request).then(hit => {
+    caches.match(e.request).then(async hit => {
+      if(!hit&&e.request.mode==='navigate')hit=await caches.match('index.html');
       const net = fetch(e.request).then(res => {
         if (res.ok) caches.open(CACHE).then(c => c.put(e.request, res.clone()));
         return res;

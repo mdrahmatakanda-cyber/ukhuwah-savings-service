@@ -890,3 +890,46 @@ textarea{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:11
 .lock-link{font-size:15px;font-weight:700;color:var(--green);padding:10px 18px;background:none}
 .lock-link:active{opacity:.65}
 @media (prefers-reduced-motion:reduce){.finger-ring{animation:none;opacity:.35}.finger-btn.ok{animation:none}}
+
+/* ইনবক্স সিলেক্ট মোড */
+.inbox-bar{display:flex;gap:8px;margin:0 0 12px}
+.inbox-bar .btn{flex:1}
+.inbox-bar .btn:disabled{opacity:.45}
+.sel-box{width:24px;height:24px;border-radius:8px;border:2px solid #b9c8bd;display:flex;align-items:center;justify-content:center;color:#fff;flex:none;background:#fff}
+.sel-box.on{background:var(--green);border-color:var(--green)}
+.msg-row.selected{background:#e7f4ec}
+.msg-row{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+
+/* লেখা পরিষ্কার পড়া যায় — সব বাটন/ব্যাজ/টাইলে গাঢ় লেখা */
+:root{--muted:#55655a;--gold-ink:#7a5c14}
+.btn{color:#fff}.btn.soft{color:#063f33}.btn.danger{color:#8c2436}
+.btn.gold{color:#3d2c05}.btn.danger-solid{color:#fff}
+.chip{color:#2f3f35}.chip.on{color:#fff}
+.badge.due{color:#8c2436}.badge.ok{color:#075c3d}
+.badge.warn{color:#7a5c14}.badge.grey{color:#3c4c42}
+.quick .q1{color:#075c3d}.quick .q2{color:#1d4a9e}
+.quick .q3{color:#8c2436}.quick .q4{color:#7a5c14}
+.menu-grid a:nth-child(6n+1){color:#075c3d!important}
+.menu-grid a:nth-child(6n+2){color:#1d4a9e!important}
+.menu-grid a:nth-child(6n+3){color:#7a5c14!important}
+.menu-grid a:nth-child(6n+4){color:#8c2436!important}
+.menu-grid a:nth-child(6n+5){color:#7a4208!important}
+.menu-grid a:nth-child(6n+6){color:#51358f!important}
+.tile.peach{color:#6d3a0e}.tile.rose{color:#6d1a29}
+.tile .lab{opacity:1}
+.iconbtn{color:#2f3f35}.iconbtn.wa{color:#0b6e39}
+.bottom a{color:#44544a}.bottom a.on{color:#075c3d}
+.auth-ar,.pend-ar,.set-hero-t .ar{color:#ffd97a}
+.auth-forgot{color:#7a5c14}
+.pend-wa{background:linear-gradient(150deg,#1da851,#0b6e39);color:#fff}
+.install-tx b{color:#4a3808}.install-arrow{color:#8a6414}
+.set-ic.c-peach{color:#7a4208}.set-ic.c-amber{color:#7a5c14}
+.set-sub .opt{color:#7a5c14}
+.opt-small{color:#55655a}
+.zero-amt{color:#6b7a6e!important}
+.bar em,.bar span{color:#55655a}
+.pend-step{color:#6b7a6e}.pend-date{color:rgba(255,255,255,.92)}
+.auth-in input::placeholder{color:#7d8a80}
+label{color:#3c4c42}
+.auth-or{color:#55655a}
+.auth-purpose,.auth-card a{color:#7a5c14}
