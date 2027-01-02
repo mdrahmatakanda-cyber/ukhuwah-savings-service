@@ -173,7 +173,42 @@ function renumberMembers(){
  const next=S.members.length+1;
  if(S.counters.member!==next){S.counters.member=next;changed=true}
  return changed}
-function save(forceAll){renumberMembers();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){try{toast('ফোনে জায়গা কম — তথ্য সার্ভারে পাঠানো হচ্ছে')}catch(_){}}
+/* রসিদ নম্বর এখন ১ থেকে — আগের সব নম্বর বাদ।
+   পুরনো জমা তারিখ অনুযায়ী (একই তারিখে পুরনো নম্বর অনুযায়ী) ১..N হয়,
+   নতুন জমা পায় N+1, জমা মুছলে ফাঁক বন্ধ হয়ে আবার ১..N।
+   receiptSeq ক্রম ধরে রাখে, তাই পরে তারিখ বদলালেও নম্বর নড়ে না।
+   জমার তথ্য/টাকা একদমই মোছা হয় না — শুধু পুরনো নম্বর বদলায়। */
+function renumberReceipts(){
+ const chrono=(a,b)=>String(a.date||'').localeCompare(String(b.date||''))
+  ||(+a.receiptNo||9999)-(+b.receiptNo||9999)
+  ||String(a.id).localeCompare(String(b.id));
+ const withSeq=S.deposits.filter(d=>+d.receiptSeq>0)
+  .sort((a,b)=>(+a.receiptSeq)-(+b.receiptSeq)||chrono(a,b));
+ const legacy=S.deposits.filter(d=>!(+d.receiptSeq>0)).sort(chrono);
+ const sorted=[...withSeq,...legacy];
+ let changed=false;
+ const byId={};
+ sorted.forEach((d,i)=>{
+  if(d.receiptNo!==i+1){d.receiptNo=i+1;changed=true}
+  if(d.receiptSeq!==i+1){d.receiptSeq=i+1;changed=true}
+  byId[d.id]=d.receiptNo});
+ const next=S.deposits.length+1;
+ if(S.counters.receipt!==next){S.counters.receipt=next;changed=true}
+ /* জমার আবেদন ও মেসেজেও বর্তমান নম্বরটাই থাকবে, পুরনোটা নয় */
+ (S.depApps||[]).forEach(a=>{
+  if(a.depositId&&byId[a.depositId]&&a.receiptNo!==byId[a.depositId]){
+   a.receiptNo=byId[a.depositId];changed=true}});
+ (S.messages||[]).forEach(m=>{
+  if(m.depositId&&byId[m.depositId]&&typeof m.body==='string'){
+   const body=m.body.replace(/রসিদ [০-৯]+/,'রসিদ '+bn(byId[m.depositId]));
+   if(body!==m.body){m.body=body;changed=true}}});
+ /* বিনে থাকা জমার পুরনো নম্বর দেখানো হবে না; ফিরিয়ে আনলে নতুন ক্রমে বসবে */
+ (S.bin||[]).forEach(b=>{
+  if(b.kind==='deposit'&&b.data&&typeof b.detail==='string'
+   &&/রসিদ [০-৯]+/.test(b.detail)){
+   b.detail=b.data.forMonth?monthLabel(b.data.forMonth):'';changed=true}});
+ return changed}
+function save(forceAll){renumberMembers();renumberReceipts();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){try{toast('ফোনে জায়গা কম — তথ্য সার্ভারে পাঠানো হচ্ছে')}catch(_){}}
  /* forceAll হলেও আগের snapshot মুছা যাবে না — নইলে কোন রেকর্ড মুছেছে তা বোঝা যায় না,
     সার্ভারে DELETE-ই যেত না আর পুরনো তথ্য আবার ফিরে আসত */
  if(typeof scheduleSync==='function')scheduleSync()}
@@ -692,7 +727,8 @@ function viewCollect(memberId){if(viewOnly()){location.hash='#/depapp';return}
 function saveDeposit(){
  const memberId=val('cf-member'),amount=num('cf-amount');
  if(!memberId||amount<=0){$('#cf-err').textContent='সদস্য ও পরিমাণ ঠিক দিন';return}
- const dep={id:uid(),receiptNo:S.counters.receipt++,memberId,forMonth:val('cf-month'),amount,
+ renumberReceipts(); /* নতুন রসিদ সবসময় শেষ নম্বরের পরেরটা */
+ const dep={id:uid(),receiptNo:S.counters.receipt,receiptSeq:S.counters.receipt++,memberId,forMonth:val('cf-month'),amount,
   date:val('cf-date')||today(),method:val('cf-method'),...methodExtraVal('cf'),txid:val('cf-txid'),note:val('cf-note')};
  S.deposits.push(dep);
  const mm=memberById(memberId);
@@ -1395,7 +1431,7 @@ function loadDemo(){
   S.members.forEach((m,i)=>{
    const skip=(k===5&&i<3)||(k===4&&i===1);
    if(skip)return;
-   S.deposits.push({id:uid(),receiptNo:S.counters.receipt++,memberId:m.id,forMonth:ym,
+   S.deposits.push({id:uid(),receiptNo:S.counters.receipt,receiptSeq:S.counters.receipt++,memberId:m.id,forMonth:ym,
     amount:m.shares*set().perShare,date:ym+'-16',method:i%3===0?'bkash':'cash',txid:'',note:''})})}
  S.entries.push({id:uid(),type:'expense',head:'ছাপা ও কাগজ',amount:450,date:addMonths(thisMonth(),-1)+'-20',method:'cash',note:'রসিদ বই'});
  const inv={id:uid(),name:'কাপড়ের ব্যবসায় বিনিয়োগ',date:addMonths(thisMonth(),-3)+'-10',amount:30000,method:'cash',note:'ডেমো',closed:false};
@@ -1702,7 +1738,8 @@ async function approveDepApp(depAppId){
  if(a.status==='approved'&&a.depositId){toast('এই জমা আগেই হয়েছে');location.hash='#/receipt/'+a.depositId;render();return}
  const amount=num('de-amount');
  if(amount<=0){const e=$('#de-err');if(e)e.textContent='পরিমাণ ঠিক দিন';toast('পরিমাণ ঠিক দিন');return}
- const dep={id:uid(),receiptNo:S.counters.receipt++,memberId:a.memberId,
+ renumberReceipts(); /* নতুন রসিদ সবসময় শেষ নম্বরের পরেরটা */
+ const dep={id:uid(),receiptNo:S.counters.receipt,receiptSeq:S.counters.receipt++,memberId:a.memberId,
   forMonth:val('de-month'),amount,date:val('de-date')||today(),method:val('de-method'),
   ...methodExtraVal('de'),txid:val('de-txid'),note:val('de-note')};
  S.deposits.push(dep);
@@ -2297,9 +2334,12 @@ async function loadRemote(opts={}){
     if(am&&!am.photo&&S.settings.adminPhoto){am.photo=S.settings.adminPhoto;am.photoAt=Date.now();photoFixed++}}}
   const adminFixed=ensureAdminMember();
   const renumbered=renumberMembers();
+  /* রসিদ ১ থেকে — সার্ভারে পুরনো নম্বর থাকলে বদলে সার্ভারেই পাঠানো হয়
+     (snapshot আগেই নেওয়া, তাই বদল ধরা পড়ে pushSync-এ যায়) */
+  const receiptsRenumbered=renumberReceipts();
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   fundSummary=null
-  if(merged||repaired||adminFixed||renumbered||photoFixed){pendingSync=true;scheduleSync()}
+  if(merged||repaired||adminFixed||renumbered||receiptsRenumbered||photoFixed){pendingSync=true;scheduleSync()}
   setSyncStatus(navigator.onLine?'online':'offline');return true;
  }catch(e){setSyncStatus('offline');return false}
  })();
@@ -2766,7 +2806,7 @@ function animateDashboard(){
  el.textContent=money(0);requestAnimationFrame(step)}
 let bootLoading=false;
 (async function init(){
- renumberMembers();
+ renumberMembers();renumberReceipts();
  const hp=new URLSearchParams(location.hash.replace(/^#/,''));
  if(hp.get('type')==='recovery'&&hp.get('access_token')){
   recoveryTokens={access_token:hp.get('access_token'),refresh_token:hp.get('refresh_token')};
