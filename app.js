@@ -74,6 +74,31 @@ function methodLabel(x){if(!x)return'';let t=METHODS[x.method]||x.method||'';
 function avaHtml(m,size){const st=size?`width:${size}px;height:${size}px;font-size:${Math.round(size*.38)}px;`:''; 
  if(m&&m.photo)return `<div class="ava" style="${st}padding:0;overflow:hidden"><img src="${m.photo}" alt="" style="width:100%;height:100%;object-fit:cover"></div>`;
  return `<div class="ava" style="${m?avaStyle(m.no):''};${st}">${m?bn(m.no):'?'}</div>`}
+/* ছবির একটাই উৎস: সদস্য রেকর্ডের photo। প্রোফাইল/সেটিংস/আবেদনের ছবি
+   শুধু তার অনুলিপি — যেখান থেকেই বদল হোক, সব জায়গায় একই ছবি। */
+const memberPhoto=m=>m?.photo||'';
+function ownMember(){return profile?.member_id?memberById(profile.member_id):null}
+function ownPhoto(){const m=ownMember();
+ return memberPhoto(m)||profile?.photo||(isSuper()?set().adminPhoto:'')||''}
+function applicationPhoto(a){const m=a?.memberId?memberById(a.memberId):null;
+ return memberPhoto(m)||a?.photo||''}
+/* ছবি বদল: সদস্য রেকর্ডে বসিয়ে সব অনুলিপি মিলিয়ে সঙ্গে সঙ্গে সার্ভারে */
+async function setMemberPhoto(memberId,dataUrl){
+ const m=memberById(memberId);if(!m)return false;
+ m.photo=dataUrl||'';m.photoAt=Date.now();
+ S.applications.forEach(a=>{if(a.memberId===memberId)a.photo=m.photo});
+ if(m.isAdminMember)S.settings.adminPhoto=m.photo;
+ const own=profile&&profile.member_id===memberId;
+ if(own){profile.photo=m.photo;cacheProfile()}
+ save();render();
+ let ok=true;
+ if(ONLINE&&session){
+  ok=await flushSync();
+  try{const q=own?'id=eq.'+session.user.id:'member_id=eq.'+encodeURIComponent(memberId);
+   const r=await api('/rest/v1/profiles?'+q,{method:'PATCH',
+    body:JSON.stringify({photo:m.photo||null})});
+   if(own&&!r.ok)ok=false}catch(e){if(own)ok=false}}
+ return ok}
 /* ছবি ছোট করে রাখা (প্রোফাইল/স্বাক্ষর) */
 function compressImage(file,maxPx,quality,keepPng){return new Promise((res,rej)=>{
  const img=new Image();const url=URL.createObjectURL(file);
@@ -100,7 +125,13 @@ function onPhotoPicked(target,dataUrl){
  if(target==='app-edit'){appEditPhoto=dataUrl;const el=document.getElementById('ae-photo-prev');
   if(el)el.innerHTML=`<img src="${dataUrl}" alt="">`;return}
  if(target==='own-photo'){saveOwnPhoto(dataUrl);return}
- if(target==='admin-photo'){S.settings.adminPhoto=dataUrl;save();toast('ছবি সেভ হয়েছে');render();return}
+ if(target==='own-edit'){ownEditPhoto=dataUrl;const el=document.getElementById('oe-photo-prev');
+  if(el)el.innerHTML=`<img src="${dataUrl}" alt="">`;return}
+ if(target==='admin-photo'){(async()=>{ensureAdminMember();
+   const m=ownMember()||S.members.find(x=>x.isAdminMember);
+   if(m){const ok=await setMemberPhoto(m.id,dataUrl);
+    toast(ok?'ছবি সেভ হয়েছে':'ছবি এই ফোনে সেভ হয়েছে')}
+   else{S.settings.adminPhoto=dataUrl;save();render();toast('ছবি সেভ হয়েছে')}})();return}
  if(target==='signature'){S.settings.signature=dataUrl;save();toast('স্বাক্ষর সেভ হয়েছে');openSettingsSection='signature';render();return}
 }
 let signupPhoto='',memberFormPhoto='',appEditPhoto='';
@@ -265,7 +296,16 @@ function binDelete(kind,id){
  if(kind==='investment'){extra.invTx=S.invTx.filter(t=>t.projectId===id);S.invTx=S.invTx.filter(t=>t.projectId!==id)}
  if(kind==='distribution'){extra.profitLedger=S.profitLedger.filter(p=>p.distId===id);S.profitLedger=S.profitLedger.filter(p=>p.distId!==id)}
  toBin(kind,label,detail,item,extra);save();toast('রিসাইকেল বিনে পাঠানো হয়েছে');render()}
-function askBinDelete(kind,id,title){confirmBox('ডিলিট করবেন?',title+' রিসাইকেল বিনে যাবে। সেখান থেকে ফিরিয়ে আনা যাবে।','ডিলিট',()=>binDelete(kind,id))}
+function askBinDelete(kind,id,title){confirmBox('ডিলিট করবেন?',title+' রিসাইকেল বিনে যাবে। সেখান থেকে ফিরিয়ে আনা যাবে।','ডিলিট',async()=>{
+ binDelete(kind,id);
+ /* সদস্য মুছলে যুক্ত ব্যবহারকারী হিসাবও কাটার সুযোগ */
+ if(kind==='member'&&ONLINE&&isAdmin()){
+  try{const r=await api('/rest/v1/profiles?member_id=eq.'+encodeURIComponent(id)+'&select=id,name,email,status');
+   const rows=r.ok?await r.json():[];
+   const u=rows.find(x=>x.id!==session?.user?.id&&x.status!=='blocked');
+   if(u)confirmBox('ব্যবহারকারী হিসাবও ডিলিট করবেন?',
+    (u.name||u.email)+' — লগইন বন্ধ হয়ে যাবে।','ডিলিট',
+    ()=>deleteUserAccount(u.id))}catch(e){}}})}
 function restoreBin(binId){const i=S.bin.findIndex(b=>b.id===binId);if(i<0)return;const b=S.bin[i];
  const lists={member:'members',deposit:'deposits',entry:'entries',investment:'investments',invTx:'invTx',distribution:'distributions',loan:'loans',notice:'notices',message:'messages'};
  if(b.kind==='head'){if(!S.heads[b.extra.headType].includes(b.data))S.heads[b.extra.headType].push(b.data)}
@@ -518,9 +558,50 @@ function saveMember(id){
  if(!name){$('#mf-err').textContent='নাম দিন';return}
  if(!shares||shares<1){$('#mf-err').textContent='শেয়ার সংখ্যা ঠিক দিন';return}
  const data={name,mobile:val('mf-mobile'),shares,joinDate:val('mf-join')||today(),nominee:val('mf-nominee'),address:val('mf-address'),photo:memberFormPhoto||''};
- if(id){const m=memberById(id);Object.assign(m,data);m.status=val('mf-status');if(m.status==='left'&&!m.leftDate)m.leftDate=today();if(m.status==='active')m.leftDate=''}
- else S.members.push({id:uid(),no:S.counters.member++,...data,status:'active'});
- save();closeSheet();toast('সেভ হয়েছে');render()}
+ let savedId=id;
+ if(id){const m=memberById(id);const photoChanged=(m.photo||'')!==data.photo;
+  Object.assign(m,data);if(photoChanged)m.photoAt=Date.now();
+  m.status=val('mf-status');if(m.status==='left'&&!m.leftDate)m.leftDate=today();if(m.status==='active')m.leftDate='';
+  S.applications.forEach(a=>{if(a.memberId===id)a.photo=m.photo||''});
+  if(m.isAdminMember)S.settings.adminPhoto=m.photo||'';
+  if(profile&&profile.member_id===id){profile.photo=m.photo||'';cacheProfile()}}
+ else{savedId=uid();S.members.push({id:savedId,no:S.counters.member++,...data,photoAt:data.photo?Date.now():0,status:'active'})}
+ save();closeSheet();toast('সেভ হয়েছে');render();
+ /* ছবিসহ সব বদল সঙ্গে সঙ্গে সার্ভারে — অন্যরা তখনই দেখতে পাবেন */
+ if(ONLINE&&session){flushSync().then(()=>{
+   if(data.photo)api('/rest/v1/profiles?member_id=eq.'+encodeURIComponent(savedId),
+    {method:'PATCH',body:JSON.stringify({photo:data.photo})}).catch(()=>{})})}}
+let ownEditPhoto='';
+function ownEditForm(){
+ const m=ownMember();if(!m)return;
+ ownEditPhoto=memberPhoto(m);
+ openSheet(`<h3>আমার তথ্য</h3>
+ <div class="photo-pick"><div class="photo-prev" id="oe-photo-prev">${ownEditPhoto?`<img src="${ownEditPhoto}" alt="">`:icon('user',30)}</div>
+ <button type="button" class="btn soft sm" onclick="pickPhoto('own-edit')">ছবি দিন</button></div>
+ ${field('নাম *',inp('oe-name',m.name))}
+ ${field('মোবাইল',inp('oe-mobile',m.mobile||'','inputmode="tel"'))}
+ ${field('ঠিকানা',inp('oe-address',m.address||''))}
+ <div id="oe-err" class="err"></div>
+ <div class="btnrow"><button class="btn soft" onclick="closeSheet()">বাতিল</button>
+ <button class="btn" onclick="saveOwnInfo()">সেভ করুন</button></div>`)}
+async function saveOwnInfo(){
+ const m=ownMember();if(!m)return;
+ const name=val('oe-name');
+ if(!name){$('#oe-err').textContent='নাম দিন';return}
+ m.name=name;m.mobile=val('oe-mobile');m.address=val('oe-address');
+ if((m.photo||'')!==ownEditPhoto){m.photo=ownEditPhoto;m.photoAt=Date.now()}
+ S.applications.forEach(a=>{if(a.memberId===m.id)
+  Object.assign(a,{name:m.name,mobile:m.mobile,address:m.address,photo:m.photo||''})});
+ if(m.isAdminMember)S.settings.adminPhoto=m.photo||'';
+ if(profile){profile.name=name;profile.mobile=m.mobile;profile.photo=m.photo||'';cacheProfile()}
+ save();closeSheet();render();
+ let ok=true;
+ if(ONLINE&&session){
+  ok=await flushSync();
+  try{const r=await api('/rest/v1/profiles?id=eq.'+session.user.id,{method:'PATCH',
+   body:JSON.stringify({name,mobile:m.mobile,photo:m.photo||null})});
+   if(!r.ok)ok=false}catch(e){ok=false}}
+ toast(ok?'সেভ হয়েছে':'এই ফোনে সেভ হয়েছে');render()}
 function viewMember(id){viewProfile(id)}
 /* সবার একই প্রোফাইল: সুপার অ্যাডমিন, ক্যাশিয়ার, সদস্য */
 function viewProfile(memberId){
@@ -529,9 +610,9 @@ function viewProfile(memberId){
  if(!own&&!m){location.hash='#/members';return}
  const isOwnProfile=own||(profile?.member_id&&profile.member_id===memberId);
  const roleTxt=isSuper()?'সুপার অ্যাডমিন':profile?.role==='cashier'?'ক্যাশিয়ার':'সদস্য';
- const photo=own?(profile?.photo||(isSuper()?set().adminPhoto:'')||m?.photo||''):(m?.photo||'');
- const dispName=own?(profile?.name||m?.name||set().adminName||roleTxt):m.name;
- let inner=`${pageHead(own?'আমার প্রোফাইল':'সদস্যের প্রোফাইল',(!own&&!viewOnly())?rowActions(`memberForm('${memberId}')`,`askBinDelete('member','${memberId}','${esc(m.name)}')`):(own&&m&&!viewOnly()?`<button class="iconbtn" onclick="memberForm('${m.id}')" aria-label="সম্পাদনা">${icon('edit',17)}</button>`:''))}
+ const photo=own?ownPhoto():memberPhoto(m);
+ const dispName=own?(m?.name||profile?.name||set().adminName||roleTxt):m.name;
+ let inner=`${pageHead(own?'আমার প্রোফাইল':'সদস্যের প্রোফাইল',(!own&&!viewOnly())?rowActions(`memberForm('${memberId}')`,`askBinDelete('member','${memberId}','${esc(m.name)}')`):(own&&m?`<button class="iconbtn" onclick="${viewOnly()?'ownEditForm()':`memberForm('${m.id}')`}" aria-label="সম্পাদনা">${icon('edit',17)}</button>`:''))}
  <div class="card profile-card">
   <div class="profile-photo">${photo?`<img src="${photo}" alt="">`:`<span>${esc([...String(dispName).trim()][0]||'স')}</span>`}
   ${isOwnProfile?`<button class="photo-edit" onclick="pickPhoto('own-photo')" aria-label="ছবি বদলান">${icon('edit',15)}</button>`:''}</div>
@@ -576,8 +657,8 @@ function viewProfile(memberId){
  $('#app').innerHTML=shell(own?'home':'members',inner)}
 function profileStrip(){
  const m=profile?.member_id?memberById(profile.member_id):null;
- const photo=profile?.photo||(isSuper()?set().adminPhoto:'')||m?.photo||'';
- const name=profile?.name||m?.name||set().adminName||(isSuper()?'সুপার অ্যাডমিন':'আমার প্রোফাইল');
+ const photo=ownPhoto();
+ const name=m?.name||profile?.name||set().adminName||(isSuper()?'সুপার অ্যাডমিন':'আমার প্রোফাইল');
  const roleTxt=isSuper()?'সুপার অ্যাডমিন':profile?.role==='cashier'?'ক্যাশিয়ার':'সদস্য';
  return `<a class="profile-strip" href="#/profile">
   <span class="ps-photo">${photo?`<img src="${photo}" alt="">`:`<span>${esc([...String(name).trim()][0]||'স')}</span>`}</span>
@@ -1134,7 +1215,7 @@ function viewSettings(){
  ${pageHead('সেটিংস')}
  <div class="set-wrap" oninput="markSettingsDirty(event)" onchange="markSettingsDirty(event)">
  <div class="set-hero"><div class="set-hero-row">
-  <button class="hero-photo" onclick="pickPhoto('admin-photo')" aria-label="নিজের ছবি বদলান">${(profile?.photo||s.adminPhoto)?`<img src="${profile?.photo||s.adminPhoto}" alt="">`:`<img src="icon-192.png" alt="">`}<span class="hero-photo-edit">${icon('edit',12)}</span></button>
+  <button class="hero-photo" onclick="pickPhoto('admin-photo')" aria-label="নিজের ছবি বদলান">${ownPhoto()?`<img src="${ownPhoto()}" alt="">`:`<img src="icon-192.png" alt="">`}<span class="hero-photo-edit">${icon('edit',12)}</span></button>
   <div class="set-hero-t"><div class="nm">${esc(profile?.name||s.adminName||s.orgName)}</div>
   ${(profile?.name||s.adminName||s.orgName)!==s.orgName?`<div class="ar">${esc(s.orgName)}</div>`:''}</div>
   <span class="set-role">${icon('user',14)} সুপার অ্যাডমিন</span></div>
@@ -1343,7 +1424,7 @@ const MSG_ICON={application:'user',approved:'user',rejected:'user',depapp:'walle
 function appRowHtml(a){
  const un=S.messages.some(m=>m.type==='application'&&m.applicationId===a.id&&!(m.readBy||[]).includes(myUid()));
  return `<button type="button" class="row inbox-row app-row ${un?'unread':''}" onclick="applicationDetail('${a.id}')">
-  ${a.photo?`<span class="ava" style="padding:0;overflow:hidden"><img src="${a.photo}" alt="" style="width:100%;height:100%;object-fit:cover"></span>`:`<span class="ava" style="background:#dff2e9;color:var(--green)">${icon('user',19)}</span>`}
+  ${applicationPhoto(a)?`<span class="ava" style="padding:0;overflow:hidden"><img src="${applicationPhoto(a)}" alt="" style="width:100%;height:100%;object-fit:cover"></span>`:`<span class="ava" style="background:#dff2e9;color:var(--green)">${icon('user',19)}</span>`}
   <span style="flex:1;min-width:0;text-align:left">
    <span class="nm ellipsis" style="display:block">${esc(a.name||'আবেদনকারী')}</span>
    <span class="sm ellipsis" style="display:block">${esc(a.address||'—')}${a.mobile?' · '+bn(a.mobile):''}</span></span>
@@ -1456,9 +1537,9 @@ function applicationDetail(appId){
  const a=S.applications.find(x=>x.id===appId);
  if(!a){toast('আবেদন পাওয়া যায়নি — আবার লোড করুন');return}
  markRelatedRead('application','applicationId',a.id);
- appEditPhoto=a.photo||'';
+ appEditPhoto=applicationPhoto(a);
  openSheet(`<h3>সদস্য আবেদন</h3>
- <div class="photo-pick"><div class="photo-prev" id="ae-photo-prev">${a.photo?`<img src="${a.photo}" alt="">`:icon('user',30)}</div>
+ <div class="photo-pick"><div class="photo-prev" id="ae-photo-prev">${applicationPhoto(a)?`<img src="${applicationPhoto(a)}" alt="">`:icon('user',30)}</div>
  <button type="button" class="btn soft sm" onclick="pickPhoto('app-edit')">ছবি বদলান</button></div>
  ${field('নাম *',inp('ae-name',a.name))}
  <div class="set-2col"><div>${field('মোবাইল',inp('ae-mobile',a.mobile||'','inputmode="tel"'))}</div>
@@ -1651,17 +1732,17 @@ function rejectDepApp(depAppId){
 
 /* নিজের ছবি / স্বাক্ষর */
 async function saveOwnPhoto(dataUrl){
- if(profile)profile.photo=dataUrl;
- const m=profile?.member_id?memberById(profile.member_id):null;
- if(m)m.photo=dataUrl;
+ const m=ownMember();
+ if(m){const ok=await setMemberPhoto(m.id,dataUrl);
+  toast(ok?'ছবি সেভ হয়েছে':'ছবি এই ফোনে সেভ হয়েছে');return}
+ if(profile){profile.photo=dataUrl;cacheProfile()}
  if(isSuper())S.settings.adminPhoto=dataUrl;
- save();
- if(ONLINE&&session){const r=await api('/rest/v1/profiles?id=eq.'+session.user.id,
-  {method:'PATCH',body:JSON.stringify({photo:dataUrl})});
-  if(!r.ok)toast('ছবি এই ফোনে সেভ হয়েছে')}
- else toast('ছবি সেভ হয়েছে');
- if(ONLINE&&session)toast('ছবি সেভ হয়েছে');
- render()}
+ save();render();
+ let ok=true;
+ if(ONLINE&&session){try{const r=await api('/rest/v1/profiles?id=eq.'+session.user.id,
+   {method:'PATCH',body:JSON.stringify({photo:dataUrl})});ok=r.ok}catch(e){ok=false}
+  ok=(await flushSync())&&ok}
+ toast(ok?'ছবি সেভ হয়েছে':'ছবি এই ফোনে সেভ হয়েছে')}
 function clearSignature(){confirmBox('স্বাক্ষর মুছবেন?','রসিদ ও রিপোর্টে আর স্বাক্ষর বসবে না।','মুছুন',()=>{
  S.settings.signature='';save();openSettingsSection='signature';toast('স্বাক্ষর মোছা হয়েছে');render()})}
 function signaturePad(){
@@ -1690,7 +1771,7 @@ function viewOwnSettings(){
  $('#app').innerHTML=shell('home',`
  ${pageHead('সেটিংস')}
  <div class="set-hero"><div class="set-hero-row">
-  <button class="hero-photo" onclick="pickPhoto('own-photo')" aria-label="নিজের ছবি বদলান">${profile?.photo?`<img src="${profile.photo}" alt="">`:`<img src="icon-192.png" alt="">`}<span class="hero-photo-edit">${icon('edit',12)}</span></button>
+  <button class="hero-photo" onclick="pickPhoto('own-photo')" aria-label="নিজের ছবি বদলান">${ownPhoto()?`<img src="${ownPhoto()}" alt="">`:`<img src="icon-192.png" alt="">`}<span class="hero-photo-edit">${icon('edit',12)}</span></button>
   <div class="set-hero-t"><div class="nm">${esc(profile?.name||roleTxt)}</div>
   ${(profile?.name||roleTxt)!==set().orgName?`<div class="ar">${esc(set().orgName)}</div>`:''}</div>
   <span class="set-role">${icon('user',14)} ${roleTxt}</span></div>
@@ -2028,10 +2109,11 @@ function cacheProfile(){try{if(profile)localStorage.setItem(PROFILE_KEY,JSON.str
 const isAdmin=()=>!ONLINE||profile?.role==='admin';
 const isSuper=isAdmin;
 const isMemberRole=()=>ONLINE&&profile?.role==='member';
-const viewOnly=()=>ONLINE&&profile?.role==='member'&&profile?.status!=='pending';
+const viewOnly=()=>ONLINE&&profile?.role==='member'&&profile?.status==='approved';
 const canEdit=()=>!viewOnly();
 const isPending=()=>ONLINE&&profile?.status==='pending';
 const isRejected=()=>ONLINE&&profile?.status==='rejected';
+const isBlocked=()=>ONLINE&&profile?.status==='blocked';
 async function api(path,opts={},useSession=true){
  const r=await fetch(CFG.supabaseUrl+path,{...opts,headers:{apikey:CFG.supabaseAnonKey,
   Authorization:'Bearer '+((useSession&&session?.access_token)||CFG.supabaseAnonKey),
@@ -2171,13 +2253,14 @@ async function loadRemote(opts={}){
   const localPin=set().pin,localPinOn=set().pinOn;
   const fresh=defaultState();
   /* সব টেবিল একসঙ্গে আনা হয় — একটার পর একটা অপেক্ষা নয় */
-  const [tableRows,rh,rs]=await Promise.all([
+  const [tableRows,rh,rs,rp]=await Promise.all([
    Promise.all(Object.entries(COLS).map(async([k,table])=>{
     const r=await api('/rest/v1/'+table+'?select=data');
     if(!r.ok){if(NEW_TABLES.includes(k))return[k,[]];throw new Error(table)}
     return[k,(await r.json()).map(row=>row.data)]})),
    api('/rest/v1/heads?select=data').catch(()=>null),
-   api('/rest/v1/settings?key=eq.app&select=value').catch(()=>null)]);
+   api('/rest/v1/settings?key=eq.app&select=value').catch(()=>null),
+   api('/rest/v1/profiles?id=eq.'+session.user.id+'&select=*').catch(()=>null)]);
   tableRows.forEach(([k,rows])=>fresh[k]=rows);
   if(rh&&rh.ok)(await rh.json()).forEach(row=>{if(row.data?.type)fresh.heads[row.data.type]=row.data.heads||[]});
   if(rs&&rs.ok){const rows=await rs.json();
@@ -2198,13 +2281,25 @@ async function loadRemote(opts={}){
    fresh.counters.member=Math.max(fresh.counters.member||1,maxNo+1);
    const maxRc=Math.max(0,...fresh.deposits.map(d=>+d.receiptNo||0));
    fresh.counters.receipt=Math.max(fresh.counters.receipt||1,maxRc+1)}
+  /* নিজের প্রোফাইলও প্রতি হালনাগাদে নতুন করে আসে — রোল/অবস্থা/ছবি লাইভ */
+  if(rp&&rp.ok){const rows=await rp.json();
+   if(rows[0]){profile=rows[0];cacheProfile()}}
   lastSnapshot=snapshot();persistSnapshot();
   const repaired=repairApproved();
+  /* ছবি মেলানো: সদস্য রেকর্ডের ছবিই আসল। রেকর্ডে না থাকলে
+     প্রোফাইলের ছবি (আগে সেট করা) রেকর্ডে তুলে সবার জন্য করা হয়। */
+  let photoFixed=0;
+  {const m=profile?.member_id?memberById(profile.member_id):null;
+   if(m&&!m.photo&&profile.photo){m.photo=profile.photo;m.photoAt=Date.now();photoFixed++}
+   if(m&&m.photo&&profile.photo!==m.photo){profile.photo=m.photo;cacheProfile()}
+   if(isSuper()){const am=S.members.find(x=>x.isAdminMember);
+    if(am&&am.photo&&S.settings.adminPhoto!==am.photo){S.settings.adminPhoto=am.photo;photoFixed++}
+    if(am&&!am.photo&&S.settings.adminPhoto){am.photo=S.settings.adminPhoto;am.photoAt=Date.now();photoFixed++}}}
   const adminFixed=ensureAdminMember();
   const renumbered=renumberMembers();
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   fundSummary=null
-  if(merged||repaired||adminFixed||renumbered){pendingSync=true;scheduleSync()}
+  if(merged||repaired||adminFixed||renumbered||photoFixed){pendingSync=true;scheduleSync()}
   setSyncStatus(navigator.onLine?'online':'offline');return true;
  }catch(e){setSyncStatus('offline');return false}
  })();
@@ -2228,18 +2323,23 @@ async function pushSync(){
  syncing=true;pendingSync=false;let ok=true;
  try{
   const snap=snapshot(),prev=lastSnapshot||{};
-  const allowed=viewOnly()||isPending()||isRejected()?NEW_TABLES:Object.keys(COLS);
+  const restricted=viewOnly()||isPending()||isRejected()||isBlocked();
+  const allowed=restricted?[...NEW_TABLES,'members']:Object.keys(COLS);
   for(const [k,table] of Object.entries(COLS)){
    if(!allowed.includes(k))continue;
    if(wiping){syncing=false;return false}
-   const changed=S[k].filter(r=>!prev[k]||prev[k][r.id]!==recHash(r));
+   let changed=S[k].filter(r=>!prev[k]||prev[k][r.id]!==recHash(r));
+   /* সদস্য শুধু নিজের রেকর্ড পাঠাতে পারবেন (ছবি) — অন্যেরটা নয় */
+   if(restricted&&k==='members')
+    changed=changed.filter(r=>profile&&r.id===profile.member_id);
    if(changed.length){
     const rows=changed.map(r=>({id:r.id,member_id:r.memberId||null,data:r,
      deleted_at:k==='bin'?new Date().toISOString():null}));
     const res=await api('/rest/v1/'+table+'?on_conflict=id',{method:'POST',
      headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify(rows)});
     if(!res.ok)throw new Error(table)}
-   const removed=Object.keys(prev[k]||{}).filter(id=>!snap[k][id]);
+   const removed=restricted&&k==='members'?[]
+    :Object.keys(prev[k]||{}).filter(id=>!snap[k][id]);
    for(let i=0;i<removed.length;i+=100){
     const chunk=removed.slice(i,i+100);
     const res=await api('/rest/v1/'+table+'?id=in.('+chunk.map(encodeURIComponent).join(',')+')',{method:'DELETE'});
@@ -2273,11 +2373,22 @@ function setSyncStatus(st){
  el.style.display=ONLINE&&session?'block':'none'}
 window.addEventListener('online',()=>{setSyncStatus('online');if(pendingSync)scheduleSync();else loadRemote().then(()=>render())});
 window.addEventListener('offline',()=>setSyncStatus('offline'));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ONLINE&&session&&!$('#modal-root').innerHTML)loadRemote().then(ok=>{if(ok)render()})});
-setInterval(()=>{if(!(ONLINE&&session&&!document.hidden&&!$('#modal-root').innerHTML&&!pendingSync))return;
- const before=hashStr(JSON.stringify(snapshot()));
- loadRemote().then(ok=>{if(ok&&(hashStr(JSON.stringify(snapshot()))!==before&&
-  /inbox|home|members|deposits/.test(location.hash)||isPending()))render()})},60000);
+/* লাইভ হালনাগাদ: ১০ সেকেন্ড পরপর + পেজে ফিরলেই। বদল থাকলে
+   বর্তমান পেজ নিজে ঠিক হয়; লেখা/শিট খোলা থাকলে বিরক্ত করা হয় না,
+   নিজের না-পাঠানো বদল loadRemote আগেই পাঠিয়ে নেয়। */
+function liveRefresh(){
+ if(!(ONLINE&&session&&!document.hidden))return;
+ const ae=document.activeElement;
+ const typing=ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&ae.type!=='checkbox';
+ const before=hashStr(JSON.stringify(snapshot()))+'|'+JSON.stringify(profile||null);
+ loadRemote().then(ok=>{
+  if(!ok)return;
+  const after=hashStr(JSON.stringify(snapshot()))+'|'+JSON.stringify(profile||null);
+  if(after!==before&&!$('#modal-root').innerHTML&&!typing
+   &&!(lockEnabled()&&sessionStorage.getItem('unlocked')!=='1'))render()})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)liveRefresh()});
+window.addEventListener('focus',liveRefresh);
+setInterval(liveRefresh,10000);
 /* ---------- login ---------- */
 let recoveryTokens=null;
 function viewLogin(mode='login'){
@@ -2417,9 +2528,9 @@ async function loadUsers(){
  if(!r.ok){box.innerHTML='<div class="sm" style="padding:8px 0">ব্যবহারকারী লোড হয়নি</div>';return}
  const users=await r.json();
  const roleLabel={admin:'সুপার অ্যাডমিন',cashier:'ক্যাশিয়ার',member:'সদস্য'};
- box.innerHTML=users.map((u,i)=>{const displayName=u.name||u.email;
+ box.innerHTML=users.filter(u=>u.status!=='blocked').map((u,i)=>{const displayName=u.name||u.email;
   return `<div class="user-row">
-  <div class="user-main">${u.photo?`<span class="ava user-ava" style="padding:0;overflow:hidden"><img src="${u.photo}" alt="" style="width:100%;height:100%;object-fit:cover"></span>`:`<span class="ava user-ava" style="${avaStyle(i+1)}">${esc([...displayName.trim()][0]||'স')}</span>`}
+  <div class="user-main">${(memberPhoto(memberById(u.member_id))||u.photo)?`<span class="ava user-ava" style="padding:0;overflow:hidden"><img src="${memberPhoto(memberById(u.member_id))||u.photo}" alt="" style="width:100%;height:100%;object-fit:cover"></span>`:`<span class="ava user-ava" style="${avaStyle(i+1)}">${esc([...displayName.trim()][0]||'স')}</span>`}
    <div class="user-text"><div class="user-name" title="${esc(displayName)}">${esc(displayName)}</div>
    <div class="user-email" title="${esc(u.email)}">${esc(u.email)}</div></div>
    <span class="badge ${u.role==='admin'?'ok':u.role==='cashier'?'warn':'grey'} user-role">${roleLabel[u.role]||esc(u.role)}${u.status==='pending'?' · আবেদন':u.status==='rejected'?' · বাতিল':''}</span></div>
@@ -2429,7 +2540,25 @@ async function loadUsers(){
    <select aria-label="সদস্য" onchange="updateUserMember('${u.id}',this.value)">
    <option value="">সদস্য নয়</option>
    ${S.members.map(m=>`<option value="${m.id}" ${u.member_id===m.id?'selected':''}>${bn(m.no)} · ${esc(m.name)}</option>`).join('')}</select>
-  </div></div>`}).join('')||emptyState('কোনো ব্যবহারকারী নেই')}
+  </div>
+  ${u.id!==session?.user?.id?`<div class="btnrow" style="margin-top:8px"><button class="btn danger sm" onclick="askDeleteUser('${u.id}','${esc(displayName)}')">${icon('trash',15)} ডিলিট</button></div>`:''}
+  </div>`}).join('')||emptyState('কোনো ব্যবহারকারী নেই')}
+function askDeleteUser(id,name){
+ if(id===session?.user?.id){toast('নিজের হিসাব ডিলিট করা যাবে না');return}
+ confirmBox(name+' — ব্যবহারকারী ডিলিট করবেন?',
+  'লগইন বন্ধ হয়ে যাবে। সদস্যের হিসাব থাকবে।','ডিলিট',
+  ()=>deleteUserAccount(id))}
+async function deleteUserAccount(id){
+ if(!isAdmin()||id===session?.user?.id)return false;
+ /* আগে পুরো হিসাব মোছার চেষ্টা (SQL চালানো থাকলে লগইন হিসাবসহ মুছবে),
+    না হলে প্রবেশ বন্ধ করে তালিকা থেকে সরিয়ে দেওয়া হয় */
+ try{const r=await api('/rest/v1/rpc/delete_user_account',
+   {method:'POST',body:JSON.stringify({target:id})});
+  if(r.ok){toast('ব্যবহারকারী ডিলিট হয়েছে');loadUsers();return true}}catch(e){}
+ try{const r=await api('/rest/v1/profiles?id=eq.'+id,{method:'PATCH',
+   body:JSON.stringify({status:'blocked',role:'member',member_id:null,photo:null})});
+  if(r.ok){toast('ব্যবহারকারী ডিলিট হয়েছে');loadUsers();return true}}catch(e){}
+ toast('ডিলিট হয়নি। আবার চেষ্টা করুন');return false}
 async function updateUserRole(id,role){
  const r=await api('/rest/v1/profiles?id=eq.'+id,{method:'PATCH',body:JSON.stringify({role,status:'approved'})});
  toast(r.ok?'রোল বদলেছে':'বদলানো যায়নি');loadUsers()}
@@ -2468,13 +2597,20 @@ async function createUser(){
   <div class="sumrow"><span>পাসওয়ার্ড</span><b>${esc(password)}</b></div></div>
   <div class="btnrow"><button class="btn" onclick="closeSheet();loadUsers()">ঠিক আছে</button></div>`);
  }catch(e){$('#cu-err').textContent=friendlyError(e,'হিসাব তৈরি হয়নি। আবার চেষ্টা করুন')}}
+function viewBlocked(){
+ $('#app').innerHTML=`<div class="pend"><div class="pend-head">
+  <div class="pend-logo"><img src="icon-512.png" alt=""></div>
+  <h1>${esc(set().orgName)}</h1><div class="pend-ar">${esc(set().arabicName)}</div></div>
+  <div class="pend-card"><div class="pend-name">প্রবেশ বন্ধ</div>
+  <div class="btnrow pend-btns"><button class="btn soft" onclick="confirmLogout()">লগ আউট</button></div>
+  </div></div>`}
 /* আবেদন বিবেচনাধীন / বাতিল পেজ */
 function viewPending(){
  const app=S.applications.find(a=>a.userId===myUid());
  const msgs=myMessages();
  const rej=isRejected();
  const name=profile?.name||app?.name||'আবেদনকারী';
- const photo=profile?.photo||app?.photo||'';
+ const photo=app?.photo||profile?.photo||'';
  const waNum=set().adminWhatsapp||'01752005057';
  const waText=rej
   ?`আসসালামু আলাইকুম, আমি ${name}। ${set().orgName}-এ আমার সদস্য আবেদনটি বাতিল হয়েছে। অনুগ্রহ করে বিষয়টি দেখবেন।`
@@ -2531,6 +2667,7 @@ function render(){
   if(route==='purpose-public'){viewPurposePublic();return}
   viewLogin();return}
  if(lockEnabled()&&sessionStorage.getItem('unlocked')!=='1'){viewLock();return}
+ if(isBlocked()){viewBlocked();return}
  if(isPending()||isRejected()){
   if(route==='purpose-public'){viewPurposePublic();return}
   viewPending();return}
