@@ -147,8 +147,8 @@ function methodSelectX(id,prefix,val2){return `<select id="${id}" onchange="meth
 /* ---------- data layer ---------- */
 const KEY='ukhuwah-samiti-v1';
 function defaultState(){return{
- settings:{orgName:'উখুয়া সেভিং এন্ড সার্ভিস',arabicName:'صندوق الأخوة للإدخار والخدمة',purpose:'কয়েকজন সাথী মিলে নিয়মিত সঞ্চয় করে যৌথভাবে বিনিয়োগের মাধ্যমে নিজেদের অর্থনৈতিকভাবে উন্নত করা এবং অর্জিত লাভের একটি অংশ জনসেবায় ব্যয় করা। সদস্যদের নিয়মিত সঞ্চয় একটি যৌথ কল্যাণ তহবিলে জমা হয়, সৎ ও নিরাপদ বিনিয়োগে সদস্যদের আর্থিক উপকার হয় এবং লাভের নির্দিষ্ট অংশ সমাজকল্যাণ ও জনসেবায় ব্যয় হয়।',perShare:500,windowStart:15,windowEnd:18,lateFeeOn:false,lateFee:0,publicPct:10,
-  cashierName:'',cashierNumber:'',qardOn:false,pin:null,signature:'',adminPhoto:'',adminName:'',adminWhatsapp:'',
+ settings:{orgName:'উখুয়া সেভিং এন্ড সার্ভিস',orgNameEn:'UKHUWAH SAVINGS & SERVICE',arabicName:'صندوق الأخوة للإدخار والخدمة',purpose:'কয়েকজন সাথী মিলে নিয়মিত সঞ্চয় করে যৌথভাবে বিনিয়োগের মাধ্যমে নিজেদের অর্থনৈতিকভাবে উন্নত করা এবং অর্জিত লাভের একটি অংশ জনসেবায় ব্যয় করা। সদস্যদের নিয়মিত সঞ্চয় একটি যৌথ কল্যাণ তহবিলে জমা হয়, সৎ ও নিরাপদ বিনিয়োগে সদস্যদের আর্থিক উপকার হয় এবং লাভের নির্দিষ্ট অংশ সমাজকল্যাণ ও জনসেবায় ব্যয় হয়।',perShare:500,windowStart:1,windowEnd:18,lateFeeOn:false,lateFee:0,publicPct:10,
+  cashierName:'',cashierNumber:'',qardOn:false,pin:null,signature:'',adminPhoto:'',adminName:'',adminWhatsapp:'01752005057',
   accounts:{bkash:{name:'',number:''},nagad:{name:'',number:''},bank:{name:'',number:''}}},
  members:[],deposits:[],entries:[],investments:[],invTx:[],distributions:[],profitLedger:[],loans:[],notices:[],applications:[],depApps:[],messages:[],
  heads:{income:['বিনিয়োগ লাভ','অনুদান','অন্যান্য আয়'],expense:['অফিস খরচ','যাতায়াত','ছাপা ও কাগজ','অন্যান্য খরচ'],service:['গরিব সহায়তা','শিক্ষা সহায়তা','চিকিৎসা সহায়তা','অন্যান্য সেবা']},
@@ -158,6 +158,8 @@ try{S=JSON.parse(localStorage.getItem(KEY))||defaultState()}catch(e){S=defaultSt
 if(!S.settings)S=defaultState();
 {const d=defaultState();S.settings={...d.settings,...S.settings,accounts:{...d.settings.accounts,...(S.settings.accounts||{})}};
 ['members','deposits','entries','investments','invTx','distributions','profitLedger','loans','notices','bin','applications','depApps','messages'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
+if(!S.settings.orgNameEn)S.settings.orgNameEn=d.settings.orgNameEn;
+if(!S.settings.adminWhatsapp)S.settings.adminWhatsapp=d.settings.adminWhatsapp;
 S.heads={...d.heads,...(S.heads||{})};S.counters={...d.counters,...(S.counters||{})}}
 /* পুরনো ফাঁকা নম্বর (১২, ১৩…) থাকলে শুরুতেই ১..N করে নেওয়া হয় —
    renumberMembers নিচে সংজ্ঞায়িত, তাই প্রথম render-এর আগেই ডাকা হয় init-এ */
@@ -226,7 +228,10 @@ function memberDue(m,upto=thisMonth()){
  const dueMonths=[];let rem=paid;
  for(let i=0;i<n;i++){const ym=addMonths(join,i);const alloc=Math.min(per,Math.max(0,rem));rem-=alloc;
   if(per-alloc>0)dueMonths.push({ym,amount:per-alloc});}
- return{months:n,per,expected,paid,due:Math.max(0,expected-paid),advance:Math.max(0,paid-expected),dueMonths,
+ const nowYm=thisMonth(),todayD=+today().slice(8,10);
+ const lateMonths=dueMonths.filter(x=>x.ym<nowYm||(x.ym===nowYm&&todayD>+set().windowEnd)).length;
+ const lateFee=set().lateFeeOn?lateMonths*+set().lateFee:0;
+ return{months:n,per,expected,paid,lateFee,lateMonths,due:Math.max(0,expected-paid)+lateFee,advance:Math.max(0,paid-expected),dueMonths,
   monthsBehind:dueMonths.length}}
 const totalDue=()=>activeMembers().reduce((a,m)=>a+memberDue(m).due,0);
 const collectedFor=ym=>S.deposits.filter(d=>d.forMonth===ym).reduce((a,d)=>a+ +d.amount,0);
@@ -711,6 +716,7 @@ function viewCollect(memberId){if(viewOnly()){location.hash='#/depapp';return}
  ${members.length?`
  ${field('সদস্য',`<select id="cf-member" onchange="location.hash='#/collect/'+this.value">${members.map(m=>`<option value="${m.id}" ${m.id===sel?'selected':''}>${bn(m.no)} · ${esc(m.name)} (${bn(m.shares)} শেয়ার)</option>`).join('')}</select>`)}
  <div class="sumrow"><span>বকেয়া</span><b style="color:${d.due?'var(--rose-ink)':'var(--green)'}">${taka(d.due)}</b></div>
+ ${payAccountsHtml()}
  ${d.advance?`<div class="sumrow"><span>অগ্রিম আছে</span><b>${taka(d.advance)}</b></div>`:''}
  ${field('কোন মাসের জমা',monthSelect('cf-month',thisMonth()))}
  <div class="set-2col"><div>${field('পরিমাণ (টাকা) *',inp('cf-amount',bn(d.due||d.per),'inputmode="numeric" class="amt-input" oninput="this.value=bn(this.value.replace(/[^0-9০-৯]/g,\'\'))"'))}</div>
@@ -813,7 +819,7 @@ function viewDue(){
   <a href="#/member/${m.id}" style="flex:1;min-width:0;display:flex;gap:12px;align-items:center;color:inherit">
   ${avaHtml(m)}
   <div style="flex:1;min-width:0"><div class="nm">${esc(m.name)}</div>
-  <div class="sm">${bn(d.monthsBehind)} মাস বাকি: ${d.dueMonths.map(x=>monthLabel(x.ym)).join(', ')}${set().lateFeeOn&&set().lateFee?' · বিলম্ব ফি '+taka(d.monthsBehind*+set().lateFee):''}</div></div></a>
+  <div class="sm">${bn(d.monthsBehind)} মাস বাকি: ${d.dueMonths.map(x=>monthLabel(x.ym)).join(', ')}${d.lateFee?' · বিলম্ব ফি '+taka(d.lateFee):''}</div></div></a>
   <div class="actions due-actions"><span class="due-amt">${taka(d.due)}</span>
   ${m.mobile&&!viewOnly()?`<a class="iconbtn wa" target="_blank" href="${waLink(m.mobile,dueReminder(m))}" aria-label="WhatsApp">${icon('msg',17)}</a>`:''}
   ${viewOnly()?(profile?.member_id===m.id?`<a class="btn sm" href="#/depapp">জমার আবেদন</a>`:''):`<a class="btn sm" href="#/collect/${m.id}">জমা নিন</a>`}</div></div>`).join(''):emptyState('কারো বকেয়া নেই')}</div>`)}
@@ -1197,6 +1203,11 @@ function exportMembersCsv(){
  const rows=[['নম্বর','নাম','মোবাইল','শেয়ার','মোট জমা','বকেয়া','লাভ']];
  S.members.forEach(m=>{const d=memberDue(m);rows.push([m.no,m.name,m.mobile||'',m.shares,d.paid,d.due,sum(S.profitLedger.filter(p=>p.memberId===m.id),p=>+p.amount)])});
  download('sodosso.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'));toast('CSV ডাউনলোড হয়েছে')}
+function payAccountsHtml(){const s=set();const rows=['bkash','nagad','bank'].filter(k=>s.accounts[k].number)
+ .map(k=>`<div class="sumrow"><span>${METHODS[k]}</span><b>${esc(s.accounts[k].name)} ${bn(s.accounts[k].number)}</b></div>`).join('');
+ const cash=s.cashierName?`<div class="sumrow"><span>ক্যাশিয়ার</span><b>${esc(s.cashierName)}${s.cashierNumber?' · '+bn(s.cashierNumber):''}</b></div>`:'';
+ const win=`<div class="sumrow"><span>জমার সময়</span><b>প্রতি মাসের ${bn(s.windowStart)}–${bn(s.windowEnd)} তারিখ</b></div>`;
+ return win+cash+rows}
 /* ---------- purpose ---------- */
 function viewPurpose(){
  const s=set();
@@ -1259,6 +1270,7 @@ function viewSettings(){
 </div>
  ${sec('org','book','c-green','প্রতিষ্ঠান',`
   ${field('প্রতিষ্ঠানের নাম',inp('st-org',s.orgName))}
+  ${field('ইংরেজি নাম',inp('st-org-en',s.orgNameEn||''))}
   ${field('সুপার অ্যাডমিনের নাম (ঐচ্ছিক)',inp('st-adminname',s.adminName||profile?.name||''))}
   ${field('সুপার অ্যাডমিনের WhatsApp নম্বর',inp('st-adminwa',s.adminWhatsapp||'','inputmode="tel"'))}
   ${field('আরবি নাম',inp('st-arabic',s.arabicName))}
@@ -1313,13 +1325,13 @@ function toggleSetting(k){
  const y=window.scrollY;saveSettings(true);S.settings[k]=!S.settings[k];save();render();window.scrollTo(0,y)}
 function saveSettings(quiet){
  const s=set();
- s.orgName=val('st-org')||s.orgName;s.arabicName=val('st-arabic');s.purpose=val('st-purpose');
+ s.orgName=val('st-org')||s.orgName;if(document.getElementById('st-org-en'))s.orgNameEn=val('st-org-en');s.arabicName=val('st-arabic');s.purpose=val('st-purpose');
  if(document.getElementById('st-adminname'))s.adminName=val('st-adminname');
  if(document.getElementById('st-adminwa'))s.adminWhatsapp=val('st-adminwa');
  s.perShare=Math.max(1,num('st-pershare')||s.perShare);
- s.windowStart=Math.min(28,Math.max(1,num('st-wstart')||15));
- s.windowEnd=Math.min(28,Math.max(s.windowStart,num('st-wend')||18));
- s.publicPct=Math.min(100,Math.max(0,num('st-publicpct')));
+ s.windowStart=Math.min(28,Math.max(1,num('st-wstart')||s.windowStart));
+ s.windowEnd=Math.min(28,Math.max(s.windowStart,num('st-wend')||s.windowEnd));
+ s.publicPct=val('st-publicpct')===''?s.publicPct:Math.min(100,Math.max(0,num('st-publicpct')));
  if(document.getElementById('st-latefee'))s.lateFee=Math.max(0,num('st-latefee'));
  s.cashierName=val('st-cashier');s.cashierNumber=val('st-cashiernum');
  ['bkash','nagad','bank'].forEach(k=>{s.accounts[k]={name:val('st-acc-'+k+'-name'),number:val('st-acc-'+k+'-number')}});
@@ -1432,7 +1444,7 @@ function loadDemo(){
    const skip=(k===5&&i<3)||(k===4&&i===1);
    if(skip)return;
    S.deposits.push({id:uid(),receiptNo:S.counters.receipt,receiptSeq:S.counters.receipt++,memberId:m.id,forMonth:ym,
-    amount:m.shares*set().perShare,date:ym+'-16',method:i%3===0?'bkash':'cash',txid:'',note:''})})}
+    amount:m.shares*set().perShare,date:ym+'-'+String(Math.min(28,set().windowStart)).padStart(2,'0'),method:i%3===0?'bkash':'cash',txid:'',note:''})})}
  S.entries.push({id:uid(),type:'expense',head:'ছাপা ও কাগজ',amount:450,date:addMonths(thisMonth(),-1)+'-20',method:'cash',note:'রসিদ বই'});
  const inv={id:uid(),name:'কাপড়ের ব্যবসায় বিনিয়োগ',date:addMonths(thisMonth(),-3)+'-10',amount:30000,method:'cash',note:'ডেমো',closed:false};
  S.investments.push(inv);
@@ -1662,6 +1674,7 @@ function viewDepApp(){
  ${pageHead('জমার আবেদন')}
  ${m?`<div class="card">
   <div class="sumrow"><span>${esc(m.name)} · সদস্য ${bn(m.no)}</span><b>বকেয়া ${taka(memberDue(m).due)}</b></div>
+  ${payAccountsHtml()}
   ${field('কোন মাসের জমা',monthSelect('da-month',thisMonth()))}
   <div class="set-2col"><div>${field('পরিমাণ (টাকা) *',inp('da-amount',bn(memberDue(m).due||memberDue(m).per),'inputmode="numeric" class="amt-input" oninput="this.value=bn(this.value.replace(/[^0-9০-৯]/g,\'\'))"'))}</div>
   <div>${field('তারিখ',dateField('da-date',today()))}</div></div>
@@ -1853,7 +1866,7 @@ async function makeReceiptCanvas(dep){
  x.fillText(s.orgName,540,278);
  x.fillStyle='#f0c25e';x.font=F(600,31);x.fillText(s.arabicName,540,324);
  x.fillStyle='rgba(255,255,255,.82)';x.font='17px Georgia, serif';
- x.fillText('U K H U W A H   S A V I N G S   &   S E R V I C E',540,362);
+ x.fillText((s.orgNameEn||'').toUpperCase().split('').join(' '),540,362);
  /* title pill */
  x.font=F(800,33);const tw=x.measureText('টাকা জমার রসিদ').width+108;
  const gg=x.createLinearGradient(0,388,0,462);gg.addColorStop(0,'#e8c476');gg.addColorStop(1,'#c9a45c');
@@ -1896,6 +1909,7 @@ async function makeReceiptCanvas(dep){
  const rows=[['মাধ্যম',dep.method==='bank'&&dep.bankName?'ব্যাংক · '+dep.bankName:(METHODS[dep.method]||dep.method)],
   ...(dep.fromNumber?[['প্রেরকের নম্বর',bn(dep.fromNumber)]]:[]),
   ...(dep.txid?[['লেনদেন নম্বর',bn(dep.txid)]]:[]),
+  ...(s.cashierName?[['ক্যাশিয়ার',s.cashierName+(s.cashierNumber?' · '+bn(s.cashierNumber):'')]]:[]),
   ['সর্বমোট জমা',taka(m?memberPaid(m.id):dep.amount)],
   ['বকেয়া',due?taka(due):'বকেয়া নেই']];
  let y=928;
@@ -1955,7 +1969,7 @@ async function makeWelcomeCanvas(m){
  x.fillText(s.arabicName,540,278);
  x.fillStyle='#fff';x.font=F(800,38);x.fillText(s.orgName,540,328);
  x.fillStyle='rgba(255,255,255,.78)';x.font='16px Georgia, serif';
- x.fillText('U K H U W A H   S A V I N G S   &   S E R V I C E',540,362);
+ x.fillText((s.orgNameEn||'').toUpperCase().split('').join(' '),540,362);
  x.fillStyle='#f0c25e';x.font=F(800,74);x.fillText('স্বাগতম',540,462);
  x.fillStyle='rgba(255,255,255,.95)';x.font=F(600,31);
  x.fillText('আলহামদুলিল্লাহ, আপনার সদস্যপদ অনুমোদিত হয়েছে।',540,516);
@@ -1976,7 +1990,7 @@ async function makeWelcomeCanvas(m){
  tile(542,'#e9f4ec','#cfe7d6','জমার তারিখ',bn(s.windowStart)+'–'+bn(s.windowEnd)+' তারিখ','প্রতি মাসে');
  /* benefits */
  const bens=['নিয়মিত সঞ্চয়ে নিজের ভবিষ্যৎ গড়ুন',
-  'হালাল বিনিয়োগের লাভে শেয়ার অনুযায়ী অংশ','লাভের অংশে জনসেবা ও গরিব সহায়তা'];
+  'হালাল বিনিয়োগের লাভে শেয়ার অনুযায়ী অংশ','লাভের '+bn(s.publicPct)+'% জনসেবা ও গরিব সহায়তা'];
  x.textAlign='left';
  bens.forEach((b,i)=>{const y=990+i*66;
   x.strokeStyle='rgba(240,194,94,.65)';x.lineWidth=2.5;
@@ -2651,7 +2665,7 @@ function viewPending(){
  const rej=isRejected();
  const name=profile?.name||app?.name||'আবেদনকারী';
  const photo=app?.photo||profile?.photo||'';
- const waNum=set().adminWhatsapp||'01752005057';
+ const waNum=set().adminWhatsapp||'';
  const waText=rej
   ?`আসসালামু আলাইকুম, আমি ${name}। ${set().orgName}-এ আমার সদস্য আবেদনটি বাতিল হয়েছে। অনুগ্রহ করে বিষয়টি দেখবেন।`
   :`আসসালামু আলাইকুম, আমি ${name}। ${set().orgName}-এ সদস্য আবেদন করেছি${app?.shares?' ('+bn(app.shares)+' শেয়ার)':''}। অনুগ্রহ করে আবেদনটি অনুমোদন করবেন। জাযাকাল্লাহু খাইরান।`;
@@ -2680,7 +2694,7 @@ function viewPending(){
    <i class="pend-line"></i>
    ${step('','সদস্য','users')}
   </div>
-  <a class="pend-wa" href="${waLink(waNum,waText)}" target="_blank" rel="noopener">${icon('wa',22)} WhatsApp-এ যোগাযোগ</a>
+  ${waNum?`<a class="pend-wa" href="${waLink(waNum,waText)}" target="_blank" rel="noopener">${icon('wa',22)} WhatsApp-এ যোগাযোগ</a>`:''}
   <div class="btnrow pend-btns"><button class="btn soft" onclick="refreshPending()">${icon('clock',16)} আবার দেখুন</button>
   <a class="btn soft" href="#/purpose-public">${icon('book',16)} আমাদের উদ্দেশ্য</a></div>
   ${installButtonHtml()}
@@ -2698,6 +2712,7 @@ async function refreshPending(){
  render()}
 /* ---------- router ---------- */
 function render(){
+ document.title=set().orgNameEn||set().orgName;
  if(recoveryTokens){viewLogin('reset');return}
  closeSheet();window.scrollTo(0,0);
  const hash=location.hash.replace(/^#\//,'')||'home';
@@ -2716,7 +2731,7 @@ function render(){
   collect:()=>viewCollect(param),depapp:viewDepApp,inbox:viewInbox,
   deposits:viewDeposits,receipt:()=>viewReceipt(param),due:viewDue,
   entries:viewEntries,investments:viewInvestments,investment:()=>viewInvestment(param),
-  profit:viewProfit,service:viewService,qard:viewQard,loan:()=>viewLoan(param),
+  profit:viewProfit,service:viewService,qard:()=>set().qardOn?viewQard():(location.hash='#/home'),loan:()=>set().qardOn?viewLoan(param):(location.hash='#/home'),
   notices:viewNotices,reports:viewReports,purpose:viewPurpose,bin:viewBin,settings:viewSettings};
  (routes[route]||viewHome)();
  setSyncStatus(navigator.onLine?'online':'offline')}
@@ -2728,8 +2743,8 @@ function viewPurposePublic(){
  <p>${esc(s.purpose)}</p>
  <div class="rline"></div>
  <div class="sumrow"><span>শেয়ারপ্রতি মাসিক জমা</span><b>${taka(s.perShare)}</b></div>
- <div class="sumrow"><span>জমার সময়</span><b>প্রতি মাসের ${bn(s.windowStart)}–${bn(s.windowEnd)} তারিখ</b></div>
- <div class="sumrow"><span>লাভ থেকে জনসেবা</span><b>${bn(s.publicPct)}%</b></div></div>
+ <div class="sumrow"><span>লাভ থেকে জনসেবা</span><b>${bn(s.publicPct)}%</b></div>
+ ${payAccountsHtml()}</div>
  <div class="btnrow"><a class="btn" href="#/home">লগইন করুন</a></div>
  ${installButtonHtml()}
  </div>`}
